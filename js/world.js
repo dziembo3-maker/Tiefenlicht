@@ -12,6 +12,7 @@ import './atldev.js';
 import { reverseStep } from './reverse.js';
 import { createSurface } from './surface.js';
 import { borderStep } from './border.js';
+import { PM } from './perfmon.js';
 import { obsEnsure, obsActive, OBS_SPHERES, obsSDF, TUBE_HIT } from './obs.js';
 import { OBSV } from './atlantis.js';
 
@@ -317,7 +318,8 @@ export function createWorld(scene, life) {
   const HAND = handmade(), matT = atlTerrainMaterial(), matR = rockMaterial(true), atl = createAtlRocks(); W.atl = atl;
   W.surface = createSurface(scene, TUBE_HIT);   // Wasseroberfläche überall, mit Wellenringen am Teleskop des Observatoriums
   /** fertige Atlantis-Kachel einsetzen: Felsoberfläche, Schatten auf dem Sand, Bewuchs auf den Köpfen */
-  function atlAttach(ch, r) {
+  function atlAttach(ch, r) { PM.m('Atlantis-Fels einsetzen', () => atlAttach0(ch, r)); }
+  function atlAttach0(ch, r) {
     if (!r || W.chunks.get(ch.key) !== ch) return;
     const m = atl.mesh(r); if (m) { scene.add(m); ch.meshes.push(m); ch.tris += m.userData.tris; }
     if (r.occ && ch.terr) { const a = ch.terr.getAttribute('aOcc'); a.array.set(r.occ); a.needsUpdate = true; }
@@ -327,7 +329,9 @@ export function createWorld(scene, life) {
   const hh = new Float32Array((NQ + 3) * (NQ + 3)), M = NQ + 3;
   let dirty = true, lastKey = '';
 
-  function stage(ch) {
+  const STN = ['Kachel bauen: Gelände', 'Kachel bauen: Felsen & Dinge', 'Kachel bauen: Leben'];
+  function stage(ch) { PM.m(STN[ch.stage] || 'Kachel bauen', () => stage0(ch)); }
+  function stage0(ch) {
     const x0 = ch.ix * CS, z0 = ch.iz * CS;
     if (ch.stage === 0) {                                        // Gelände
       let lo = 1e9, hi = -1e9;
@@ -367,7 +371,8 @@ export function createWorld(scene, life) {
   }
   const nearBase = [], dyn = [], dynAt = { x: 1e9, y: 1e9, z: 1e9 }, atlCol = makeAtlCol(rockSDF, rock2D, floorH); W.near = nearBase;
   // Felskollision: kleine Kugeln auf festem Raster an der Felsoberfläche (atlcol.js), nur das Vorzeichen des Felsfeldes zählt
-  function atlSpheres(x, y, z) { dynAt.x = x; dynAt.y = y; dynAt.z = z; dyn.length = 0; for (const s of atlCol.around(x, y, z, 15, 10)) dyn.push(s); }
+  function atlSpheres(x, y, z) { PM.b('Felskugeln (Atlantis)'); atlSpheres0(x, y, z); PM.e(); }
+  function atlSpheres0(x, y, z) { dynAt.x = x; dynAt.y = y; dynAt.z = z; dyn.length = 0; for (const s of atlCol.around(x, y, z, 15, 10)) dyn.push(s); }
   // Kamera und Atlantis-Felsen: main.js prüft beim Kameraabstand nur den Sandboden. Hier wird derselbe Blickstrahl (vom Punkt vor dem Boot
   // nach hinten) gegen den Fels geprüft und der Abstand gekürzt, bevor main.js die Kamera setzt. So steckt sie in Höhlen, Bögen und
   // hinter Säulen nicht im Gestein, und man sieht das Boot. Nach dem Fels wächst der Abstand langsam wieder auf den normalen Wert.
@@ -384,7 +389,8 @@ export function createWorld(scene, life) {
     if (best < D) for (const op of [-0.15, -0.3, 0.1, 0.3]) { const f = freeAt(op); if (f > best + 0.5) { best = f; bop = op; } }   // in Höhlen und unter Bögen lieber flacher von hinten schauen
     if (best < D) { C.op = bop; C.dist = Math.max(4.5, best); }   // nie näher als 4,5 m, sonst steckt die Kamera im Boot
   }
-  function drop(ch) { atl.cancel(ch.key); for (const m of ch.meshes) { scene.remove(m); m.geometry.dispose(); } W.chunks.delete(ch.key); dirty = true; }
+  function drop(ch) { PM.b('Kacheln entfernen'); drop0(ch); PM.e(); }
+  function drop0(ch) { atl.cancel(ch.key); for (const m of ch.meshes) { scene.remove(m); m.geometry.dispose(); } W.chunks.delete(ch.key); dirty = true; }
   W.small = true; W.setSmall = (v) => { W.small = v; for (const ch of W.chunks.values()) for (const m of ch.meshes) if (m.userData.small) m.visible = v; };
 
   /** hält die Kacheln um (x,z) aktuell; steps = wie viele Bauschritte in diesem Bild erlaubt sind (Infinity beim Start) */
@@ -397,7 +403,7 @@ export function createWorld(scene, life) {
     }
     if (todo.length) { todo.sort((p, q) => p.d - q.d); let i = 0; while (steps > 0 && i < todo.length) { stage(todo[i]); steps--; if (todo[i].stage === 3) i++; } }
     for (const ch of W.chunks.values()) if (Math.hypot((ch.ix + 0.5) * CS - x, (ch.iz + 0.5) * CS - z) > DROP) drop(ch);
-    atl.pump(x, z);
+    PM.m('Atlantis-Aufträge', () => atl.pump(x, z));
     reverseStep(); borderStep(x, z);
     // Atlantis-Felsen: für Boot, Kamera und Taucher als Kugeln an den nächsten Felsflächen rund um das Boot (alle paar Bilder neu)
     if (x < -360) { const y = U.uSubPos.value.y; if (Math.hypot(x - dynAt.x, z - dynAt.z) > 1 || Math.abs(y - dynAt.y) > 1) atlSpheres(x, y, z);
@@ -406,12 +412,12 @@ export function createWorld(scene, life) {
       // Observatorium: das Boot stößt an Kugeln rund um den Bau; der Taucher hat dort seine eigene Begehung (obs.js), darum für ihn
       // weder diese Kugeln noch die Felskugeln auf dem Plateau (sonst schieben sie ihn über den Boden)
       const od = Math.hypot(x - OBSV.x, z - OBSV.z);
-      if (od < 420) W.obs = obsEnsure(scene);
+      if (od < 420 && !W.obs) W.obs = PM.m('Observatorium bauen', () => obsEnsure(scene));
       if (W.obs) { const v = od < 280; if (W.obs.visible !== v) { W.obs.visible = v; for (const m of W.obs.userData.rays) m.visible = v; } }
       if (od < 110) { const dive = typeof window !== 'undefined' && window.__sub && window.__sub.V && window.__sub.V.mode === 'dive';
         W.near = dive ? W.near.filter((s) => Math.hypot(s.x - OBSV.x, s.z - OBSV.z) > OBSV.r + 8 || s.y < OBSV.top - 4) : W.near.concat(OBS_SPHERES); } }
     else { dyn.length = 0; W.near = nearBase; }
-    if (x < -360 && typeof window !== 'undefined' && window.__sub && window.__sub.C) camRock(window.__sub.S, window.__sub.C);
+    if (x < -360 && typeof window !== 'undefined' && window.__sub && window.__sub.C) { PM.b('Kamera-Fels'); camRock(window.__sub.S, window.__sub.C); PM.e(); }
     // Seegras nur in der Nähe zeichnen (weiter weg schrumpft es ohnehin auf nichts)
     for (const ch of W.chunks.values()) for (const m of ch.meshes) if (m.userData.sg) m.visible = W.small && Math.hypot((ch.ix + 0.5) * CS - x, (ch.iz + 0.5) * CS - z) < 100;
     const k = key(cx, cz);
