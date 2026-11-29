@@ -27,6 +27,7 @@ import { denseK } from './world.js';
 import { createCave, CAVE } from './cave.js';
 import { addVitrine } from './vitrine.js';
 import { createCrash, LAND, FALL0, KIT } from './crash.js';
+import { createBottle, addBottleShip } from './bottle.js';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -40,7 +41,7 @@ const life = createLife(scene), fauna = createFauna(scene), schools = createScho
 let boat = createSub(scene, boatKind);
 createShaft(scene, PLAIN.x + 6, PLAIN.z + 4, -8, PLAIN.floor - 1, 46); const snow = createSnow(scene), cans = createCanisters(scene, world), finds = createFinds(scene, world), whales = createWhales(scene), hump = createHumpbacks(scene), deepLife = createDeepLife(scene), diver = createDiver(scene);
 const cave = createCave(scene); diver.cave = CAVE;
-const cabin = createCabin(), cabinScene = new T.Scene(), camIn = new T.PerspectiveCamera(72, 1, 0.04, 40); cabinScene.add(cabin.group); const vitrine = addVitrine(cabin), trophies = addTrophies(cabin), whaleFig = addWhaleFigure(cabin), upg = createUpgrade(scene), crash = createCrash(scene, world);
+const cabin = createCabin(), cabinScene = new T.Scene(), camIn = new T.PerspectiveCamera(72, 1, 0.04, 40); cabinScene.add(cabin.group); const vitrine = addVitrine(cabin), trophies = addTrophies(cabin), whaleFig = addWhaleFigure(cabin), upg = createUpgrade(scene), crash = createCrash(scene, world), bottle = createBottle(scene), bottleShip = addBottleShip(cabin);
 cabin.group.traverse((o) => { const p = o.position; if (Math.abs(p.x - 0.83) < 0.005 && Math.abs(p.z - 0.04) < 0.005) { if (o.isSprite) p.set(0.9, 0.82, -0.25); else if (Math.abs(p.y - 0.7725) < 0.005) o.visible = false; } });   // keine lose Seite mehr: neue Seiten kommen direkt ins Logbuch, das dann schimmert
 // Ansicht: draußen hinter dem Boot oder drinnen in der Kabine (gehen, am Steuer sitzen, am Sonartisch stehen)
 // Menü: beim Start offen; im Spiel öffnet es sich über ❚❚, Esc oder wenn die Maus freigegeben wird – dann ruht die Welt
@@ -211,7 +212,7 @@ function props(dt) {   // Steuerrad, Tiefenruder, Tee: laufen immer mit, auch we
   if (frames % 30 === 0) discover();
 }
 function drive(dt) {
-  const ctl = !CAMV.on && !PERI.on && !horchOpen && !logOpen() && (V.mode === 'out' || V.st === 'seat') && !(MS.active === 'm8' && MS.stage !== 'dive'), K = ctl ? I.keys : {}; let jx = ctl ? I.jx : 0, jy = ctl ? I.jy : 0;
+  const ctl = !CAMV.on && !PERI.on && !horchOpen && !logOpen() && !ovOpen() && (V.mode === 'out' || V.st === 'seat') && !(MS.active === 'm8' && !['dive', 'rise', 'bottle'].includes(MS.stage)), K = ctl ? I.keys : {}; let jx = ctl ? I.jx : 0, jy = ctl ? I.jy : 0;
   if (K.KeyA || K.ArrowLeft) jx -= 1; if (K.KeyD || K.ArrowRight) jx += 1; if (K.KeyW || K.ArrowUp) jy -= 1; if (K.KeyS || K.ArrowDown) jy += 1;
   const mag = Math.min(1, Math.hypot(jx, jy)), vIn = ctl ? (I.up || K.Space ? 1 : 0) - (I.down || K.ShiftLeft || K.ShiftRight ? 1 : 0) : 0;
   let want = 0, thrust = 0;
@@ -317,8 +318,8 @@ function suitIn() {
     if (MS.active === 'm7' && MS.stage === 'lampback') lampAboard(); }, 480);
 }
 function diveStep(dt) {
-  const K = I.keys; let mx = I.jx, my = I.jy; if (K.KeyA || K.ArrowLeft) mx -= 1; if (K.KeyD || K.ArrowRight) mx += 1; if (K.KeyW || K.ArrowUp) my -= 1; if (K.KeyS || K.ArrowDown) my += 1;
-  const up = !!(I.up || K.Space), down = !!(I.down || K.ShiftLeft || K.ShiftRight);
+  const ov = ovOpen(), K = ov ? {} : I.keys; let mx = ov ? 0 : I.jx, my = ov ? 0 : I.jy; if (K.KeyA || K.ArrowLeft) mx -= 1; if (K.KeyD || K.ArrowRight) mx += 1; if (K.KeyW || K.ArrowUp) my -= 1; if (K.KeyS || K.ArrowDown) my += 1;
+  const up = !ov && !!(I.up || K.Space), down = !ov && !!(I.down || K.ShiftLeft || K.ShiftRight);   // beim Blick durchs Teleskop steht der Taucher still
   hoseA.copy(boat.hoseLocal).applyMatrix4(boat.group.matrixWorld);
   const e = diver.update(dt, { mx, my, up, down }, hoseA, nearSpheres(), boatSpheres());
   audio.valve(up ? 1 : down ? 0.6 : 0); if (e.step) audio.step(e.step);
@@ -393,7 +394,7 @@ const LABEL = {
   stove: () => (cabin.state.fireT > 1.2 ? '' : t('stove')),
   cupDesk: () => (cabin.state.cup === 'desk' ? t('cup_take') : ''), cupPult: () => (cabin.state.cup === 'pult' ? (cabin.state.cupHeat > 0.05 ? t('cup_drink') : t('cup_away')) : ''),
   hatch: () => (hasSuit() ? t('suit_out') : ''), suit: () => (hasSuit() ? t('suit_out') : ''), deck: () => t('tape_menu'), light: () => (cabin.state.lampT > 0.5 ? t('light_dim') : t('light_on')), log: () => t('log_read'), horch: () => t('horch'), oldlog: () => (MS.c2.ch === 2 ? t('log_old') : ''),
-  blow: () => (MS.active === 'm8' ? (MS.stage === 'blow' ? t('m8_act_blow') : '') : MS.done.includes('m8') ? t(BLOW.on ? 'blow_stop' : 'm8_act_blow') : ''),
+  blow: () => (MS.active === 'm8' && MS.stage !== 'rise' && MS.stage !== 'bottle' ? (MS.stage === 'blow' ? t('m8_act_blow') : '') : MS.done.includes('m8') || MS.active === 'm8' ? t(BLOW.on ? 'blow_stop' : 'm8_act_blow') : ''),
 };
 const ACT = {
   seat: () => setSt('seat'), table: () => setSt('table'),
@@ -401,7 +402,7 @@ const ACT = {
   stove: () => { cabin.state.fireT = 1.7; setTimeout(() => { cabin.state.fireT = 1; }, 45000); audio.click(0.8); },
   cupDesk: () => { cabin.state.cup = 'pult'; audio.click(0.3); }, cupPult: () => { if (cabin.state.cupHeat > 0.05) { cabin.state.cupHeat = Math.max(0, cabin.state.cupHeat - 0.34); if (cabin.state.cupHeat <= 0.05) note(t('tea_done')); } else cabin.state.cup = 'none'; audio.click(0.25); },
   hatch: () => suitOut(), suit: () => suitOut(), deck: () => openTapes(), light: () => { cabin.state.lampT = cabin.state.lampT > 0.5 ? 0.08 : 1; audio.click(0.9); }, log: () => openLog(), horch: () => openHorch(), oldlog: () => openLog(null, 1),
-  blow: () => { if (MS.active === 'm8') crashBlow(); else if (MS.done.includes('m8')) { if (BLOW.on) blowStop(); else { BLOW.on = true; audio.blow(); } } },
+  blow: () => { if (MS.active === 'm8' && MS.stage !== 'rise' && MS.stage !== 'bottle') crashBlow(); else if (MS.done.includes('m8') || MS.active === 'm8') { if (BLOW.on) blowStop(); else { BLOW.on = true; audio.blow(); } } },
 };
 function pickTarget() {
   if (V.mode !== 'in' || V.st === 'table') return null;
@@ -412,25 +413,31 @@ function pickTarget() {
 }
 const canHere = () => (nearCan || nearBell) && (V.mode === 'out' || (V.st === 'seat' && !target));   // Dose (und den Anzug an der Glocke) birgt man vom Steuer aus: draußen oder am Steuerrad
 const c2Act = () => (CH2 && MS.active && isCh2(MS.active) && (V.mode === 'out' || (V.mode === 'in' && V.st === 'seat' && !target)) ? CH2.act() : null);
+const c2Dive = () => (CH2 && MS.active && isCh2(MS.active) && V.mode === 'dive' ? CH2.diveAct() : null);
+/** Ende der Probefahrt: das Flaschenschiff vor dem Bug bergen (vom Steuer aus oder draußen) */
+const bottleHere = () => MS.active === 'm8' && MS.stage === 'bottle' && bottle.dist(S) < 9 && (V.mode === 'out' || (V.st === 'seat' && !target));
 let nearFind = null; const findHere = () => !!nearFind && (V.mode === 'out' || (V.st === 'seat' && !target));
-const actLabel = () => (c2Act() ? t(c2Act()) : canHere() ? t(nearBell ? 'suit_take' : 'can_take') : findHere() ? t('take_' + nearFind.kind) : V.mode === 'dive' ? (CR.weldT > 0 ? '' : crashAct ? t('m8_act_' + crashAct) : nearLampItem ? t('lamp_take') : nearTooth ? t('tooth_take') : nearCan2 ? t('can_take') : nearFind ? t('take_' + nearFind.kind) : nearHatch ? t('suit_in') : '') : V.mode !== 'in' || V.st === 'table' ? '' : target ? LABEL[target]() : V.st === 'seat' ? t('stand') : '');
-actEl.addEventListener('pointerdown', (e) => { e.preventDefault(); if (V.mode === 'dive') { if (CR.weldT > 0) return; if (crashAct) crashDo(crashAct); else if (nearLampItem) takeLamp(); else if (nearTooth) takeTooth(); else if (nearCan2) takeCan2(); else if (nearFind) takeFind(nearFind); else if (nearHatch) suitIn(); return; } if (c2Act()) { CH2.doAct(); return; } if (canHere()) { if (nearBell) takeSuit(); else takeCan(); } else if (findHere()) takeFind(nearFind); else if (V.mode !== 'in') return; else if (target && LABEL[target]()) ACT[target](); else if (V.st === 'seat') setSt('walk'); });
+const actLabel = () => (c2Act() ? t(c2Act()) : bottleHere() ? t('bottle_take') : canHere() ? t(nearBell ? 'suit_take' : 'can_take') : findHere() ? t('take_' + nearFind.kind) : V.mode === 'dive' ? (CR.weldT > 0 ? '' : c2Dive() ? t(c2Dive()) : crashAct ? t('m8_act_' + crashAct) : nearLampItem ? t('lamp_take') : nearTooth ? t('tooth_take') : nearCan2 ? t('can_take') : nearFind ? t('take_' + nearFind.kind) : nearHatch ? t('suit_in') : '') : V.mode !== 'in' || V.st === 'table' ? '' : target ? LABEL[target]() : V.st === 'seat' ? t('stand') : '');
+actEl.addEventListener('pointerdown', (e) => { e.preventDefault(); if (V.mode === 'dive') { if (CR.weldT > 0) return; if (c2Dive()) CH2.doDiveAct(); else if (crashAct) crashDo(crashAct); else if (nearLampItem) takeLamp(); else if (nearTooth) takeTooth(); else if (nearCan2) takeCan2(); else if (nearFind) takeFind(nearFind); else if (nearHatch) suitIn(); return; } if (c2Act()) { CH2.doAct(); return; } if (bottleHere()) { takeBottle(); return; } if (canHere()) { if (nearBell) takeSuit(); else takeCan(); } else if (findHere()) takeFind(nearFind); else if (V.mode !== 'in') return; else if (target && LABEL[target]()) ACT[target](); else if (V.st === 'seat') setSt('walk'); });
 // ---------- Missionen: beginnen an der Seite auf dem Schreibtisch; gestartet liegt draußen eine Messingdose, die man birgt ----------
-// Kapitel 2: nur sichtbar, wenn im Entwicklermenü freigeschaltet (tiefenlicht.ch2). c2.ch = 2, sobald das Kapitel begonnen hat; eigene Notizseiten (fresh, got) und der sinkende Wal (fallY)
-let ch2On = false; try { ch2On = localStorage.getItem('tiefenlicht.ch2') === '1'; } catch (e) { /* egal */ }
+// Kapitel 2 „Die alte Karte“ (kap2.js): für alle nach Kapitel 1; im Entwicklermenü abschaltbar (tiefenlicht.ch2 = '0'). c2.ch = 2, sobald das Kapitel begonnen hat;
+// eigene Notizseiten (fresh, got); lens = Linse aus dem Observatorium, city = Kurs zur Stadt notiert, cityseen = im Becken gewesen
+let ch2On = true; try { ch2On = localStorage.getItem('tiefenlicht.ch2') !== '0'; } catch (e) { /* egal */ }
 const MS = { active: null, done: [], pageSeen: -1, hint: null, stage: null, cam: false, pod: null, hump: null, flood: false, floodOn: false, suit: false, tooth: false, can2: false, markSeen: false, pmax: 0, got: null, fresh: -1, c2: { ch: 1, fresh: -1, got: null, fallY: null } }, bannerEl = $('banner'); let nearCan = false, nearCan2 = false, bannerT = 0, sonHintT = 0;
 /** einmal pro Mission, beim ersten Mal am Steuer (oder draußen): kleiner Hinweis neben dem Sonar */
-function sonHint() { if (!started || !MS.active || CAMV.on || !(V.mode === 'out' || V.st === 'seat')) return; const bell = MS.active === 'm5' && MS.stage === 'bell', key = MS.active + (bell ? ':bell' : ''); if (MS.hint === key || (MS.active === 'm5' && MS.stage && !bell) || (MS.active === 'm8' && (MS.stage !== 'dive' || overAbyss())) || (isCh2(MS.active) && !misTarget())) return; MS.hint = key; const h = $('sonHint'); h.textContent = t(bell ? 'son_hint_bell' : MS.active === 'm8' ? 'son_hint_m8' : isCh2(MS.active) ? 'son_hint_c2' : (MISSIONS[misIdx(MS.active)].pod || MISSIONS[misIdx(MS.active)].hump) ? 'son_hint_m4' : 'son_hint'); h.style.opacity = 1; sonHintT = 9; lastHint = { k: 'son', tx: h.textContent, st: MS.stage }; save(); }
+function sonHint() { if (!started || !MS.active || CAMV.on || !(V.mode === 'out' || V.st === 'seat')) return; const bell = MS.active === 'm5' && MS.stage === 'bell', key = MS.active + (bell ? ':bell' : ''); if (MS.hint === key || (MS.active === 'm5' && MS.stage && !bell) || (MS.active === 'm8' && (MS.stage !== 'dive' || overAbyss())) ) return; MS.hint = key; const h = $('sonHint'); h.textContent = t(bell ? 'son_hint_bell' : MS.active === 'm8' ? 'son_hint_m8' : isCh2(MS.active) ? 'son_hint_c2' : (MISSIONS[misIdx(MS.active)].pod || MISSIONS[misIdx(MS.active)].hump) ? 'son_hint_m4' : 'son_hint'); h.style.opacity = 1; sonHintT = 9; lastHint = { k: 'son', tx: h.textContent, st: MS.stage }; save(); }
 const misIdx = (id) => MISSIONS.findIndex((m) => m.id === id), ch2Live = () => ch2On && MS.c2.ch === 2, nextMis = () => MISSIONS.find((m) => !MS.done.includes(m.id) && (!m.ch2 || ch2Live())) || null;
 const isCh2 = (id) => { const m = MISSIONS[misIdx(id)]; return !!(m && m.ch2); };
 /** erste Stufe der Kapitel-2-Missionen (der Rest steht in chapter2.js) */
-const C2_FIRST = { m9: 'top', m10: 'find', m11: 'find', m12: 'find', m13: 'find' };
+const C2_FIRST = { a1: 'find', a2: 'find' };
 // ---------- Kapitel 2: das Modul mit Orten, Tieren und Abläufen wird erst geladen, wenn das Kapitel begonnen hat ----------
 let CH2 = null, ch2Loading = false;
 const ch2Ctx = { MS, S, t: (k, v) => t(k, v), banner: (a, b) => banner(a, b), note: (x) => note(x), addLog: (e) => addLog(e), dir8: (x, z) => DIR8(x, z), sync: () => syncMis(), save: () => save(), audio: null, world,
-  finish: (id, pid) => { const m = MISSIONS[misIdx(id)]; if (m && MS.active === id) finishMission(m, pid); }, input: () => !!(I.up || I.down || I.keys.Space || I.keys.ShiftLeft || I.keys.ShiftRight) };
+  finish: (id, pid) => { const m = MISSIONS[misIdx(id)]; if (m && MS.active === id) finishMission(m, pid); }, input: () => !!(I.up || I.down || I.keys.Space || I.keys.ShiftLeft || I.keys.ShiftRight),
+  nav, diver, get V() { return V; }, unlock: () => unlock(), lock: () => lockMouse(), started: () => started, setCourse: (x, z) => { nav.course = { x, z }; save(); }, flood: () => hasFlood() && MS.floodOn,
+  uiOk: () => started && !M.open && !CAMV.on && !horchOpen && !tapesOpen && !PERI.on && (V.mode === 'out' || (V.mode === 'in' && V.st !== 'table')) };
 function loadCh2() { if (CH2 || ch2Loading) return; ch2Loading = true; ch2Ctx.audio = audio;
-  import('./chapter2.js').then((mod) => { CH2 = mod.createCh2(scene, ch2Ctx); if (MS.active && isCh2(MS.active) && !MS.stage) CH2.start(MS.active); }).catch((e) => { ch2Loading = false; console.error(e); }); }
+  import('./kap2.js').then((mod) => { CH2 = mod.createKap2(scene, ch2Ctx); if (MS.active && isCh2(MS.active) && !MS.stage) CH2.start(MS.active); }).catch((e) => { ch2Loading = false; console.error(e); }); }
 /** draußen ist es dunkel: Licht in der Kabine aus (die Außenlampen folgen dem Schalter) und kein Scheinwerfer */
 const isDark = () => extK < 0.25 && !(hasFlood() && MS.floodOn);
 // ---------- Fensterbesuch: sitzt oder steht man in der Kabine und das Boot ruht, zieht immer wahrscheinlicher ein Fisch oder Schwarm dicht vor dem Bugfenster vorbei ----------
@@ -454,7 +461,7 @@ function visitNow() {
   return false;
 }
 // ---------- Probefahrt (Mission 8): bei 150 m packt eine Strömung das Boot, ein Sprung im Trüben, dann in einer Spirale hinab aufs Plateau; Reparatur mit den Teilen der Kittiwake ----------
-const M8 = ['dive', 'current', 'crashed', 'kitProp', 'fitProp', 'tools', 'weld', 'blow', 'lift'];
+const M8 = ['dive', 'current', 'crashed', 'kitProp', 'fitProp', 'tools', 'weld', 'blow', 'lift', 'rise', 'bottle'];
 const CR = { snowK: 0, over: false, stepHold: 0, t: 0, jumped: false, shake: 0, weldT: 0, liftT: 0, fx: 0, fz: 1, flow: new T.Vector3() }, murkEl = $('murk'), stepEl = $('step'), cv3 = new T.Vector3(), shk = new T.Vector3(); let crashAct = null;
 function beginCurrent() { clearGold(); MS.stage = 'current'; CR.t = 0; CR.jumped = false; const a = S.h + 1.2; CR.fx = Math.sin(a); CR.fz = Math.cos(a); closeHorch(); closeTapes(); syncMis(); audio.current(0.3); }
 /** übernimmt das Boot, solange die Probefahrt nicht im freien Tauchen ist: Strömung (Sog, Drehen, Sprung im Trüben, Spirale), dann Liegen auf dem Plateau und zuletzt Anheben */
@@ -480,9 +487,18 @@ function crashDrive(dt) {
     if (!jump && dt > 0) { cv3.set((S.x - px) / dt, (S.y - py) / dt, (S.z - pz) / dt); CR.flow.lerp(cv3, Math.min(1, dt * 6)); }   // Bewegung des Boots: danach richtet sich der Schlauch aus Meeresschnee
     S.vx = S.vy = S.vz = 0; S.yawV = 0; S.thrust = 0; return;
   }
-  let lift = 0; if (st === 'lift') { CR.liftT += dt; lift = smooth(0, 5, CR.liftT); if (CR.liftT > 5.5) { finishMission(MISSIONS[misIdx('m8')]); return; } }
+  if (st === 'rise' || st === 'bottle') { m8Rise(); return; }
+  let lift = 0; if (st === 'lift') { CR.liftT += dt; lift = smooth(0, 5, CR.liftT); if (CR.liftT > 5.5) { MS.stage = 'rise'; BLOW.on = true; syncMis(); save(); setTimeout(() => note(t('m8_rise')), 600); return; } }
   S.x = LAND.x; S.z = LAND.z; S.y = LAND.y + lift * 6; S.h = LAND.h; S.roll = 0.09 * (1 - lift) + Math.sin(CR.liftT * 1.3) * 0.03 * lift; S.pitch = -0.035 * (1 - lift); S.vx = S.vy = S.vz = 0; S.yawV = 0; S.thrust = 0;
 }
+/** nach dem Anheben: die Tanks blasen weiter, das Boot steigt bis kurz unter die Oberfläche (lenken darf man); dort fällt vor dem Bug das Flaschenschiff ins Wasser */
+function m8Rise() {
+  if (MS.stage === 'rise' && S.y > -16) { MS.stage = 'bottle'; bottle.drop(S); syncMis(); save(); audio.click(0.5); setTimeout(() => banner(t('m8_bottle_h'), t('m8_bottle')), 700); }
+  if (MS.stage === 'bottle' && !bottle.on) bottle.drop(S);   // nach dem Laden: noch einmal fallen lassen
+}
+/** das Flaschenschiff ist an Bord: Ende der Probefahrt und von Kapitel 1; darin liegen ein Brief des Kapitäns und die alte Karte */
+function takeBottle() { if (MS.active !== 'm8' || MS.stage !== 'bottle') return; bottle.hide(); clearGold(); audio.hatch(); BLOW.on = false;
+  addLog({ kind: 'find', id: 'm8b', dist: Math.round(Math.hypot(S.x, S.z) / 10) * 10, dir: DIR8(S.x, S.z) }); finishMission(MISSIONS[misIdx('m8')]); }
 /** Aufschlag: das Boot sitzt auf dem Plateau, Schraube verbogen, ein Tank gerissen */
 function crashImpact() { MS.stage = 'crashed'; CR.shake = 1.0; CR.stepHold = U.uTime.value + 3; murkEl.style.opacity = '0'; audio.current(0); audio.crash(); S.x = LAND.x; S.y = LAND.y; S.z = LAND.z; S.h = LAND.h; S.roll = 0.09; S.pitch = -0.035;
   life.emit(LAND.x, LAND.y - 1.4, LAND.z, 0, 0.9, 0, 2400, 0.05); syncMis(); save(); setTimeout(() => banner(t('m8_crash_h'), t('m8_crash')), 1600); }
@@ -505,7 +521,7 @@ function crashDo(a) { crashAct = null; audio.hatch();
 function crashBlow() { if (MS.active !== 'm8' || MS.stage !== 'blow') return; MS.stage = 'lift'; CR.liftT = 0; cabin.state.blowT = 1; audio.blow(); syncMis(); save(); setTimeout(() => note(t('m8_lift')), 1200); }
 function crashReset() { CR.t = 0; CR.weldT = 0; CR.liftT = 0; CR.shake = 0; CR.snowK = 0; CR.over = false; murkEl.style.opacity = '0'; audio.current(0); }
 /** ein Spielstand mitten im Sturz liegt danach schon auf dem Plateau */
-function crashLoaded() { if (MS.active !== 'm8') return; if (MS.stage === 'current') MS.stage = 'crashed'; if (MS.stage === 'lift') MS.stage = 'blow'; if (MS.stage !== 'dive') tpTo(LAND.x, LAND.y, LAND.z, LAND.h); }
+function crashLoaded() { if (MS.active !== 'm8') return; if (MS.stage === 'current') MS.stage = 'crashed'; if (MS.stage === 'lift') MS.stage = 'blow'; if (MS.stage === 'bottle') MS.stage = 'rise'; if (MS.stage === 'rise') BLOW.on = true; else if (MS.stage !== 'dive') tpTo(LAND.x, LAND.y, LAND.z, LAND.h); }
 /** jedes Bild: Teile am Boot und an der Kittiwake, Schlieren, Blasen, Funken, neugierige Tiere */
 function crashFrame(dt) {
   const on = MS.active === 'm8', i = on ? M8.indexOf(MS.stage) : -1, done = MS.done.includes('m8');
@@ -513,7 +529,7 @@ function crashFrame(dt) {
   if (!(on && MS.stage === 'current')) { CR.shake *= Math.exp(-1.8 * dt); if (CR.snowK > 0) CR.snowK = Math.max(0, CR.snowK - dt * 0.5); CR.flow.multiplyScalar(Math.exp(-1.5 * dt)); const mo = +murkEl.style.opacity || 0; if (mo > 0) murkEl.style.opacity = String(Math.max(0, mo - dt * 0.8)); }
   cabin.state.blowT = (MS.active === 'm8' && MS.stage === 'lift') || BLOW.on ? 1 : 0;
   crash.weld = CR.weldT > 0 ? 1 : 0; crash.update(dt, boat); crash.flow(dt, S, CR.flow, CR.snowK, pxScale);   // dichter Meeresschnee im Schlauch der Strömung audio.weld(CR.weldT > 0 ? 0.5 + Math.random() * 0.5 : 0);
-  deepLife.curious = on && i >= 2 ? { x: LAND.x, y: LAND.y + 1, z: LAND.z } : null;   // auf dem Plateau kommen die Tiefseetiere näher heran
+  deepLife.curious = on && i >= 2 && i <= 8 ? { x: LAND.x, y: LAND.y + 1, z: LAND.z } : null;   // auf dem Plateau kommen die Tiefseetiere näher heran
   if (on && i >= 2 && V.mode === 'dive' && frames % 30 === 0 && Math.hypot(diver.x - KIT.x, diver.z - KIT.z) < 14 && !LOG.some((e) => e.id === 'm8k')) addLog({ kind: 'find', id: 'm8k', dist: Math.round(Math.hypot(KIT.x, KIT.z) / 10) * 10, dir: DIR8(KIT.x, KIT.z) });
 }
 /** weißer Hinweis oben: was als Nächstes zu tun ist */
@@ -530,7 +546,7 @@ function shakeOff() { camera.position.sub(shk); camIn.position.sub(shk); }
 // Seiten gehören Missionen: Seite 0 liegt von Anfang an bereit, danach bringt jede Mission ihre Seiten in fester Reihenfolge (das Loch zwei).
 // Spielt man eine Mission erneut, bleibt ihre Seite als leere Seite stehen, bis man sie wieder findet; so verrutscht nichts.
 const PAGE_OWN = (() => { const o = [null]; for (const m of CH1) for (let k = 0; k < (m.pages || 1); k++) o.push({ id: m.id, k }); return o; })();
-function pageHas(i) { if (i === 0) return true; const o = PAGE_OWN[i]; if (!o) return false; if (MS.done.includes(o.id)) return true; return MS.active === o.id && ((o.id === 'm5' && (o.k === 0 ? !!MS.stage : MS.can2)) || (o.id === 'm8' && MS.can2)); }
+function pageHas(i) { if (i === 0) return true; const o = PAGE_OWN[i]; if (!o) return false; if (MS.done.includes(o.id)) return true; return MS.active === o.id && ((o.id === 'm5' && (o.k === 0 ? !!MS.stage : MS.can2)) || (o.id === 'm8' && MS.can2 && o.k === 0)); }
 const curPage = () => { let n = 0; for (let i = 0; i < PAGE_OWN.length; i++) if (pageHas(i)) n = i; return Math.min(Math.max(n, MS.pmax), t('pages').length - 1); };
 /** merkt sich, welche Seiten gerade lesbar sind; eine neu hinzugekommene wird „frisch“ (das Logbuch schimmert und schlägt sie auf) */
 function trackPages() { const now = []; for (let i = 0; i < PAGE_OWN.length && i < t('pages').length; i++) if (pageHas(i)) now.push(i); if (!MS.got) MS.got = MS.pageSeen >= 0 ? now.slice() : [];
@@ -542,7 +558,7 @@ const curPage2 = () => { let n = 0; for (let i = 0; i < PAGE2_OWN.length; i++) i
 function trackPages2() { if (MS.c2.ch !== 2) return; const now = []; for (let i = 0; i < PAGE2_OWN.length; i++) if (pageHas2(i)) now.push(i); const got = MS.c2.got || []; let nw = -1; for (const i of now) if (!got.includes(i)) nw = Math.max(nw, i); if (nw >= 0) MS.c2.fresh = nw; MS.c2.got = now; }
 function banner(a, b) { if (MS.active && a !== t('mis_started') && a !== t('mis_done')) lastHint = { k: 'banner', a, b, st: MS.stage }; bannerEl.children[0].textContent = a; bannerEl.children[1].textContent = b; bannerEl.classList.toggle('long', b.length > 46); bannerEl.style.opacity = 1; bannerT = 5; }   // lange Hinweise kleiner und umbrochen
 function syncMis() {
-  const st = cabin.state; st.own = [true, false, false, false, false, false, false, false, false, false]; for (const f of FINDS) if (f.tape != null && FD.got[f.id]) st.own[f.tape] = true; for (const id of MS.done) { const m = MISSIONS[misIdx(id)]; if (m && m.tape != null) st.own[m.tape] = true; } { const am = MS.active && MS.stage ? MISSIONS[misIdx(MS.active)] : null; if (am && am.tape != null && (!(am.tapeLate || am.crash) || MS.can2)) st.own[am.tape] = true; } if (!st.own[st.tapeIn]) st.tapeIn = 0;
+  const st = cabin.state; st.own = [true, false, false, false, false, false, false, false, false, false, false]; for (const f of FINDS) if (f.tape != null && FD.got[f.id]) st.own[f.tape] = true; for (const id of MS.done) { const m = MISSIONS[misIdx(id)]; if (m && m.tape != null) st.own[m.tape] = true; } { const am = MS.active && MS.stage ? MISSIONS[misIdx(MS.active)] : null; if (am && am.tape != null && (!(am.tapeLate || am.crash) || MS.can2)) st.own[am.tape] = true; } if (!st.own[st.tapeIn]) st.tapeIn = 0;
   trackPages(); trackPages2(); cans.show(MS.active && !isCh2(MS.active) && (!MS.stage || MS.stage === 'tanks') ? misIdx(MS.active) : -1); st.pageNew = MS.fresh >= 0 || (MS.c2.ch === 2 && MS.c2.fresh >= 0); st.ch2 = MS.c2.ch === 2; if (ch2Live()) loadCh2();   // ungelesene Seite: schimmert leicht
   if (!MS.active) nearCan = false; syncPod(); syncHump();
   st.kettle = MS.done.includes('m1'); st.crystal = MS.done.includes('m3');   // Fundstücke: der Kessel aus der ersten, der Kristall aus der dritten Mission
@@ -550,7 +566,7 @@ function syncMis() {
   if (MS.active === 'm5' && MS.stage && !MS.can2) world.setExtra([cave.canGlow]); else if (MS.active === 'm7' && MS.stage === 'lamp') world.setExtra([upg.glow]); else if (cans.shown < 0) world.setExtra([]);
   if (MS.active === 'm7' && MS.stage === 'tanks') world.setExtra((world.extra || []).filter((g) => g !== upg.tankGlow).concat([upg.tankGlow]));   // die Tanks leuchten im Hain
   if (MS.active === 'm8') { const i = M8.indexOf(MS.stage); world.setExtra((i >= 2 && i <= 5 ? [crash.lampGlow] : []).concat(MS.stage === 'weld' ? [crash.weldGlow] : [])); }   // die Lampe der Dose an der Tür, beim Schweißen das Licht der Flamme
-  upg.lamp = MS.active === 'm7' && MS.stage === 'lamp'; upg.tanks = MS.active === 'm7'; whaleFig.visible = MS.done.includes('m6'); lampApply();   // das Lämpchen der hineingefallenen Dose leuchtet schwach in die Kammer
+  upg.lamp = MS.active === 'm7' && MS.stage === 'lamp'; upg.tanks = MS.active === 'm7'; whaleFig.visible = MS.done.includes('m6'); bottleShip.visible = MS.done.includes('m8'); lampApply();   // das Lämpchen der hineingefallenen Dose leuchtet schwach in die Kammer
 }
 /** die schlafenden Pottwale: stehen, sobald die Mission läuft, und bleiben danach; während der Suche klicken sie lauter und regelmäßig, die Gesänge treten halb zurück */
 let podShown = null;
@@ -595,7 +611,7 @@ const POD_FIXED = [{ x: WHALE.x, z: WHALE.z, kind: 'skeleton' }, { x: cxAt(235),
 function startMission(m = nextMis()) { if (!m || MS.active) return; MS.active = m.id; lastHint = null; if (m.tanks) MS.stage = 'lamp'; if (m.crash) { MS.stage = 'dive'; MS.can2 = false; CR.t = 0; CR.weldT = 0; CR.over = false; } if (m.pod) { MS.stage = 'photo'; MS.pod = choosePod(S.x, S.z, 400, POD_FIXED); } if (m.hump) { MS.stage = 'listen'; MS.hump = humpSpot(); humpPid = null; } if (m.ch2) { MS.stage = C2_FIRST[m.id]; if (m.id === 'm12') MS.c2.fallY = -165; if (CH2) CH2.start(m.id); } $('log').classList.remove('open'); banner(t('mis_started'), t('mis_' + m.id)); audio.click(0.7); syncMis(); save(); lockMouse(); }
 /** wohin das Sonar bei einer Mission zeigt: Dose, Fotoziel, die Glocke (Anzug) oder nichts (zurück zum Loch findet man nur über den Kurs) */
 const BELL_T = { x: BELL.x, z: BELL.z }, ABYSS_T = { x: FALL0.x, z: FALL0.z }, overAbyss = () => floorH(S.x, S.z) < -400;   // Probefahrt: das Sonar zeigt zum Abgrund neben dem Plateau
-function misTarget() { if (!MS.active) return null; const i = misIdx(MS.active), m = MISSIONS[i]; if (m.ch2) return CH2 ? CH2.target() : null; if (m.pod || m.hump) return null; if (m.crash) return MS.stage === 'dive' && !overAbyss() ? ABYSS_T : null; if (!MS.stage || MS.stage === 'tanks') return cans.lamp(i); if (MS.stage === 'lamp') return LAMP; if (MS.stage === 'lampback') return null; if (MS.stage === 'photo') return photoTarget(); if (MS.stage === 'bell') return BELL_T; return null; }
+function misTarget() { if (!MS.active) return null; const i = misIdx(MS.active), m = MISSIONS[i]; if (m.ch2) return CH2 ? CH2.target() : null; if (m.pod || m.hump) return null; if (m.crash) return MS.stage === 'bottle' && bottle.on ? bottle.pos : MS.stage === 'dive' && !overAbyss() ? ABYSS_T : null; if (!MS.stage || MS.stage === 'tanks') return cans.lamp(i); if (MS.stage === 'lamp') return LAMP; if (MS.stage === 'lampback') return null; if (MS.stage === 'photo') return photoTarget(); if (MS.stage === 'bell') return BELL_T; return null; }
 function clearGold() { for (let i = marks.length - 1; i >= 0; i--) if (marks[i].gold) marks.splice(i, 1); for (let i = echoes.length - 1; i >= 0; i--) if (echoes[i].gold || echoes[i].sector) echoes.splice(i, 1); sectors.length = 0; }
 /** an der Taucherglocke: der alte Anzug kommt an Bord */
 function takeSuit() {
@@ -631,9 +647,9 @@ function finishMission(m, pid) {
   MS.done.push(m.id); MS.active = null; MS.stage = null; MS.tooth = MS.can2 = false; nearCan = nearCan2 = false; syncMis(); banner(t('mis_done'), t('mis_' + m.id)); if (m.tapeLate || m.crash) playTape(m.tape, true);
   if (m.crash) c2Delay = 11;
   if (m.pod) { setTimeout(() => addLog({ kind: 'diary', id: m.id, pid }), 2500); setTimeout(() => note(t('env_open')), 6000); }
-  else if (m.ch2) { if (m.id === 'm13') { if (CH2) CH2.levLeave(); setTimeout(() => chapterCard(t('ch2_end_a'), t('ch2_end_b'), 7), 8000); } else setTimeout(() => { if (MS.c2.fresh >= 0) note(t('page2_new')); }, 5500); }
+  else if (m.ch2) { if (m.tape != null) setTimeout(() => playTape(m.tape, true), 2500); setTimeout(() => { if (MS.c2.fresh >= 0) note(t('page2_new')); }, 7000); }
   else if (m.hump) { setTimeout(() => addLog({ kind: 'diary', id: m.id, pid }), 2500); setTimeout(() => { note(t('env2_open')); playTape(m.tape, true); }, 6500); }   // Buckelwale: der zweite Umschlag mit Seite und Kassette
-  else if (m.crash) setTimeout(() => note(t('m8_free')), 5000);   // die Seite kam schon mit der Dose
+  else if (m.crash) { setTimeout(() => note(t('m8_free')), 5000); setTimeout(() => note(t('page_new')), 9500); }   // die zehnte Seite kam schon mit der Dose, die elfte (der Brief) liegt im Flaschenschiff
   else if (MS.fresh >= 0) setTimeout(() => note(t('page_new')), 5500);   // der erste lange eigene Eintrag, dann der Umschlag aus der dritten Dose
   save();
 }
@@ -857,7 +873,7 @@ function resetMission(id) {
 const LOG = [], seen = new Set(); let playTime = 0;
 const DIR8 = (dx, dz) => Math.round(((Math.atan2(-dx, dz) + 2 * Math.PI) % (2 * Math.PI)) / (Math.PI / 4)) % 8;   // Norden = +z; so wie die Welt gezeichnet wird, liegt Osten bei -x
 function addLog(e) { if (MS.c2.ch === 2) e.ch = 2; e.min = Math.round(playTime / 60); e.depth = Math.round(-S.y); LOG.push(e); note(t('log_note', { t: entryTitle(e) })); save(); }
-const entryTitle = (e) => (e.kind === 'shark' ? '—' : e.kind === 'find' && /^f[swcat]/.test(e.id || '') ? t('n_' + e.id.replace(/\d+$/, '')) : e.kind === 'photo' ? t('n_photo') : e.kind === 'diary' ? t('n_diary_' + e.id) : e.id === 'm5s' ? t('n_suit') : e.id === 'm5t' ? t('n_tooth') : e.id === 'm1k' ? t('n_kettle') : e.id === 'm7l' ? t('n_lamp') : e.id === 'm8k' ? t('n_kitti') : e.id === 'm9' ? t('n_siph') : e.id === 'm12t' ? t('n_sample') : e.id === 'm7' ? t('n_tanks') : e.id === 'm3k' ? t('n_crystal') : t('n_' + e.kind) + (e.n ? ' (' + (e.n + 1) + '.)' : ''));
+const entryTitle = (e) => (e.kind === 'shark' ? '—' : e.kind === 'find' && /^f[swcat]/.test(e.id || '') ? t('n_' + e.id.replace(/\d+$/, '')) : e.kind === 'photo' ? t('n_photo') : e.kind === 'diary' ? t('n_diary_' + e.id) : e.id === 'm5s' ? t('n_suit') : e.id === 'm5t' ? t('n_tooth') : e.id === 'm1k' ? t('n_kettle') : e.id === 'm7l' ? t('n_lamp') : e.id === 'm8k' ? t('n_kitti') : /^(a\d|m8b)$/.test(e.id || '') ? t('n_' + e.id) : e.id === 'm9' ? t('n_siph') : e.id === 'm12t' ? t('n_sample') : e.id === 'm7' ? t('n_tanks') : e.id === 'm3k' ? t('n_crystal') : t('n_' + e.kind) + (e.n ? ' (' + (e.n + 1) + '.)' : ''));
 const entryText = (e) => { if (e.kind === 'shark') return t('shark'); if (e.kind === 'photo') return (e.cap || []).join('  ·  '); if (e.kind === 'diary') return t('diary_' + e.id); if (e.kind === 'find') return t('find_' + e.id) + ' ' + t('where', { d: e.dist, dir: t('dirs')[e.dir] }); const tx = t(e.kind); return tx[e.n % tx.length] + ' ' + t('where', { d: e.dist, dir: t('dirs')[e.dir] }); };
 function discover() {
   for (const p of poisNear(S.x, S.z, 80)) { const k = Math.round(p.x) + ',' + Math.round(p.z); if (seen.has(k)) continue;   // Fundort zählt erst in einem flachen Oval: waagerecht wie bisher, senkrecht nur ±12 m um die Mitte des Objekts
@@ -866,7 +882,7 @@ function discover() {
 // Logbuch: ein Buch mit festen Seiten zum Blättern (Pfeile unten, A / D, Wischen). Drei Reiter: „Eigenes“ füllt sich von selbst,
 // „Kapitän“ sammelt seine Seiten (jede beginnt auf einer neuen Buchseite), „Fotos“ zeigt zwei Sofortbilder je Seite. Aufgeschlagen wird immer das Neueste.
 let logTab = 'own', bookCh = 1;   // bookCh: welches Buch offen ist (1 = das alte des Kapitäns, 2 = das neue)
-const BOOK = { pages: [], i: 0, cap: [] }, logPg = $('logPage'), logOpen = () => $('log').classList.contains('open');
+const BOOK = { pages: [], i: 0, cap: [] }, logPg = $('logPage'), logOpen = () => $('log').classList.contains('open'), ovOpen = () => !!(CH2 && CH2.overlayOpen());   // ovOpen: Karte oder Teleskop (Kapitel 2)
 const mkDiv = (cls, text) => { const d = document.createElement('div'); d.className = cls; if (text != null) d.textContent = text; return d; };
 /** verteilt Blöcke auf Seiten: { el } bleibt ganz, { cls, text } ist Fließtext und darf satzweise umbrechen, brk: neue Seite beginnen */
 function paginate(blocks) {
@@ -1005,7 +1021,7 @@ function cabinStep(dt) {
   const g = cabin.group; g.position.copy(boat.group.position); g.rotation.copy(boat.group.rotation);
   let tx, ty, tz;
   if (V.st === 'walk') {
-    const busy = horchOpen || logOpen(), K = busy ? {} : I.keys; let jx = busy ? 0 : I.jx, jy = busy ? 0 : I.jy; if (K.KeyA || K.ArrowLeft) jx -= 1; if (K.KeyD || K.ArrowRight) jx += 1; if (K.KeyW || K.ArrowUp) jy -= 1; if (K.KeyS || K.ArrowDown) jy += 1;
+    const busy = horchOpen || logOpen() || ovOpen(), K = busy ? {} : I.keys; let jx = busy ? 0 : I.jx, jy = busy ? 0 : I.jy; if (K.KeyA || K.ArrowLeft) jx -= 1; if (K.KeyD || K.ArrowRight) jx += 1; if (K.KeyW || K.ArrowUp) jy -= 1; if (K.KeyS || K.ArrowDown) jy += 1;
     const mag = Math.min(1, Math.hypot(jx, jy)), sy = Math.sin(V.yaw), cy = Math.cos(V.yaw);
     V.px = clamp(V.px + (sy * -jy - cy * jx) * 1.25 * dt, -0.45, 0.4); V.pz = clamp(V.pz + (cy * -jy + sy * jx) * 1.25 * dt, -1.62, 0.26);
     V.bob += mag * dt * 7.5; tx = V.px; ty = 1.56 + Math.sin(V.bob) * 0.02 * Math.min(1, mag * 2); tz = V.pz;
@@ -1026,6 +1042,7 @@ window.addEventListener('keydown', (e) => { if (e.repeat) return;
   if (bigEl.classList.contains('open')) { if (e.code === 'Escape') bigEl.classList.remove('open'); return; }
   if (M.open) { if (e.code === 'Escape' && performance.now() - escT > 350) { if (M.panel !== 'main') showPanel('main'); else if (started) closeMenu(); } else if (e.code === 'Enter' && M.panel === 'main') goBtn(); return; }
   if (e.code === 'KeyE' && devOn && started) { toggleDev(); return; }
+  if (CH2 && started && CH2.overlayKey(e)) return;   // Kapitel 2: alte Karte (M) und Teleskop
   if (logOpen() && /^(KeyA|KeyD|ArrowLeft|ArrowRight)$/.test(e.code)) { turnPage(e.code === 'KeyA' || e.code === 'ArrowLeft' ? -1 : 1); return; }   // im Logbuch blättern A / D statt zu gehen
   if (tapesOpen && (e.code === 'Escape' || e.code === 'KeyF')) { closeTapes(e.code === 'Escape'); return; }
   if (horchOpen && (e.code === 'Escape' || e.code === 'KeyF')) { closeHorch(e.code === 'Escape'); return; }
@@ -1062,7 +1079,7 @@ function frame(now) {
     life.update(dt, V.mode === 'dive' ? diver : S, pxScale, world.glows); fauna.update(dt, S, U.uTime.value); schools.update(dt, S, V.mode === 'dive' ? { x: diver.x, y: diver.y - 0.8, z: diver.z } : S); reef.update(dt, S, V.mode === 'dive' ? { x: diver.x, y: diver.y - 0.8, z: diver.z } : S); finds.update();
     // kleine Fundstücke: vom Boot aus bis 9 m, zu Fuß bis knapp 3 m
     if (frames % 6 === 0) nearFind = started ? finds.near(V.mode === 'dive' ? diver : S, V.mode === 'dive' ? 2.8 : 9) : null;
-    cans.update(); whales.update(dt, U.uTime.value, pxScale); hump.update(dt, U.uTime.value, pxScale); deepLife.update(dt, U.uTime.value, pxScale, S); if (CH2) CH2.update(dt, U.uTime.value, pxScale, isDark()); crashFrame(dt); windowVisit(dt); boatLights(dt); humpStep(dt); }
+    cans.update(); if (bottle.on && !(MS.active === 'm8' && MS.stage === 'bottle')) bottle.hide(); bottle.update(dt, U.uTime.value); whales.update(dt, U.uTime.value, pxScale); hump.update(dt, U.uTime.value, pxScale); deepLife.update(dt, U.uTime.value, pxScale, S); if (CH2) CH2.update(dt, U.uTime.value, pxScale, isDark()); crashFrame(dt); windowVisit(dt); boatLights(dt); humpStep(dt); }
   if (bannerT > 0 && run) { bannerT -= dt; if (bannerT <= 0) bannerEl.style.opacity = 0; }
   if (sonHintT > 0 && run) { sonHintT -= dt; if (sonHintT <= 0) $('sonHint').style.opacity = 0; }
   if (tapesOpen) drawTapes(dt);
@@ -1081,7 +1098,7 @@ function frame(now) {
     nearBell = MS.active === 'm5' && MS.stage === 'bell' && V.mode !== 'dive' && Math.hypot(BELL.x - S.x, BELL.z - S.z) < 16 && S.y - floorH(BELL.x, BELL.z) < 18;
     $('camBtn').style.display = hasCam() && started && !CAMV.on && !horchOpen && !tapesOpen && (V.mode === 'out' || V.st === 'seat') ? 'block' : 'none';
     $('lampBtn').style.display = hasFlood() && started && !CAMV.on && !horchOpen && !tapesOpen && (V.mode === 'out' || V.st === 'seat') ? 'block' : 'none'; $('lampBtn').classList.toggle('on', MS.floodOn); { const cb = $('camBtn'); if (cb.offsetWidth) $('lampBtn').style.left = (cb.offsetLeft + cb.offsetWidth + 8) + 'px'; else $('lampBtn').style.left = ''; { const lb = $('lampBtn'), pb = $('periBtn'); let x = 12; for (const b of [cb, lb]) if (b.offsetWidth) x = Math.max(x, b.offsetLeft + b.offsetWidth + 8); pb.style.left = x + 'px'; } }   // direkt hinter den Kamera-Knopf, egal wie breit der ist
-    { const hb = $('helpBtn'), on = started && !!MS.active && !CAMV.on && !horchOpen && !tapesOpen; hb.style.display = on ? 'block' : 'none'; if (on) { let x = 12; for (const id of ['camBtn', 'lampBtn', 'periBtn']) { const b = $(id); if (b.offsetWidth) x = Math.max(x, b.offsetLeft + b.offsetWidth + 8); } hb.style.left = x + 'px'; } }   // Hilfeknopf: rechts neben Kamera und Scheinwerfer, sonst an deren Platz
+    { const hb = $('helpBtn'), on = started && !!MS.active && !CAMV.on && !horchOpen && !tapesOpen; hb.style.display = on ? 'block' : 'none'; if (on) { let x = 12; for (const id of ['camBtn', 'lampBtn', 'periBtn', 'mapBtn']) { const b = $(id); if (b && b.offsetWidth) x = Math.max(x, b.offsetLeft + b.offsetWidth + 8); } hb.style.left = x + 'px'; } }   // Hilfeknopf: rechts neben Kamera und Scheinwerfer, sonst an deren Platz
     crashStepText();
     $('periBtn').style.display = hasPeri() && started && !CAMV.on && !PERI.on && !horchOpen && !tapesOpen && (V.mode === 'out' || V.st === 'seat') ? 'block' : 'none';
     if (ch2On && started && !M.open && MS.c2.ch !== 2 && MS.done.includes('m8') && !MS.active && !c2Pend) { c2Pend = true; setTimeout(beginCh2, c2Delay * 1000); }
@@ -1150,7 +1167,7 @@ $('mGo').addEventListener('pointerup', (e) => { e.preventDefault(); goBtn(); });
 for (const [id, p] of [['mBoat', 'boat'], ['mSet', 'set'], ['mHelp', 'help'], ['mMis', 'mis']]) $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); showPanel(p); });
 for (const b of document.querySelectorAll('.mBack')) b.addEventListener('pointerdown', (e) => { e.preventDefault(); showPanel('main'); });
 $('menu').classList.add('ready');
-window.__sub = { get CH2() { return CH2; }, get reef() { return reef; }, get finds() { return finds; }, takeFind, get V() { return V; }, get FD() { return FD; }, get c2Act() { return c2Act(); }, devSpot, openPeri, closePeri, periFilter, PERI, beginCh2, chapterCard, startMission, finishMission, isDark, photoTarget, camTargetOk, openCam, takePhoto, actEl, curPage2, pageHas2, openLog, cabin, get ch2On() { return ch2On; }, visitNow, get winT() { return winT; }, abortMission, crash, CR, crashDo, crashImpact, beginCurrent, crashBlow, get crashAct() { return crashAct; }, deepLife, hump, syncHump, get humpWatchT() { return humpWatchT; }, set humpWatchT(v) { humpWatchT = v; }, get devHump() { return devHump; }, cave, CAVE, HOLE, get nearTooth() { return nearTooth; }, get nearCan2() { return nearCan2; }, get nearBell() { return nearBell; }, takeSuit, takeTooth, takeCan2, curPage, BOOK, replayMission, fillMis, pageHas, set devDeep(v) { devDeep = v; }, turnPage, toggleDev, buildDev, seen, misTarget, schools, diver, hullGap, suitOut, suitIn, helmetExhale, get nearHatch() { return nearHatch; }, audio, M, MS, cans, whales, syncPod, syncMis, sectors, echoes, CAMV, PHOTOS, openCam, closeCam, shoot, camTargetOk, photoTarget, openHorch, closeHorch, get horchDeg() { return horchDeg; }, set horchDeg(v) { horchDeg = v; }, startMission, takeCan, openPage, openLog, playTape, MISSIONS, openMenu, closeMenu, showPanel, setBoat, post, get boat() { return boat; }, save, load, texts, setLang, renderer, fauna, S, C, I, U, V, nav, setMode, setSt, table, cabin, tea, LOG, ACT, get target() { return target; }, start, ping, world, life, poisNear, floorH, get frames() { return frames; }, tp(x, y, z, h) { world.update(x, z, Infinity); S.x = x; S.y = y; S.z = z; S.h = h; S.vx = S.vy = S.vz = 0; C.yaw = h; C.oy = C.op = 0; C.pos.set(x - Math.sin(h) * 11, y + 3, z - Math.cos(h) * 11); C.look.set(x, y + 1, z); }, marks, info: () => ({ tris: renderer.info.render.triangles, calls: renderer.info.render.calls, PR, MSAA, chunks: world.chunks.size, near: world.near.length, glows: world.glows.length }) };
+window.__sub = { get CH2() { return CH2; }, bottle, bottleShip, get reef() { return reef; }, get finds() { return finds; }, takeFind, get V() { return V; }, get FD() { return FD; }, get c2Act() { return c2Act(); }, devSpot, openPeri, closePeri, periFilter, PERI, beginCh2, chapterCard, startMission, finishMission, isDark, photoTarget, camTargetOk, openCam, takePhoto, actEl, curPage2, pageHas2, openLog, cabin, get ch2On() { return ch2On; }, visitNow, get winT() { return winT; }, abortMission, crash, CR, crashDo, crashImpact, beginCurrent, crashBlow, get crashAct() { return crashAct; }, deepLife, hump, syncHump, get humpWatchT() { return humpWatchT; }, set humpWatchT(v) { humpWatchT = v; }, get devHump() { return devHump; }, cave, CAVE, HOLE, get nearTooth() { return nearTooth; }, get nearCan2() { return nearCan2; }, get nearBell() { return nearBell; }, takeSuit, takeTooth, takeCan2, curPage, BOOK, replayMission, fillMis, pageHas, set devDeep(v) { devDeep = v; }, turnPage, toggleDev, buildDev, seen, misTarget, schools, diver, hullGap, suitOut, suitIn, helmetExhale, get nearHatch() { return nearHatch; }, audio, M, MS, cans, whales, syncPod, syncMis, sectors, echoes, CAMV, PHOTOS, openCam, closeCam, shoot, camTargetOk, photoTarget, openHorch, closeHorch, get horchDeg() { return horchDeg; }, set horchDeg(v) { horchDeg = v; }, startMission, takeCan, openPage, openLog, playTape, MISSIONS, openMenu, closeMenu, showPanel, setBoat, post, get boat() { return boat; }, save, load, texts, setLang, renderer, fauna, S, C, I, U, V, nav, setMode, setSt, table, cabin, tea, LOG, ACT, get target() { return target; }, start, ping, world, life, poisNear, floorH, get frames() { return frames; }, tp(x, y, z, h) { world.update(x, z, Infinity); S.x = x; S.y = y; S.z = z; S.h = h; S.vx = S.vy = S.vz = 0; C.yaw = h; C.oy = C.op = 0; C.pos.set(x - Math.sin(h) * 11, y + 3, z - Math.cos(h) * 11); C.look.set(x, y + 1, z); }, marks, info: () => ({ tris: renderer.info.render.triangles, calls: renderer.info.render.calls, PR, MSAA, chunks: world.chunks.size, near: world.near.length, glows: world.glows.length }) };
 // ---------- Entwicklermenü (unter ⚙, Passwort) ----------
 const DEV_PW = 'Entwicklung', devEl = $('dev'), pw = $('devPw');
 let devOn = false; try { devOn = localStorage.getItem('tiefenlicht.dev') === '1'; } catch (e) { /* egal */ }
@@ -1267,9 +1284,9 @@ function buildDev() {
     btn('über den Abgrund (120 m)', () => { if (V.mode === 'in') { V.mode = 'out'; applyMode(); } tpTo(PLAT.x + PLAT.dx * 70, -120, PLAT.z + PLAT.dz * 70, S.h); save(); }, r);
     btn('Strömung jetzt', () => { if (MS.active === 'm8' && MS.stage === 'dive') { if (V.mode === 'dive') suitIn(); beginCurrent(); } }, r);
     btn('schon abgestürzt', () => { if (MS.active === 'm8' && (MS.stage === 'dive' || MS.stage === 'current')) { if (V.mode === 'dive') suitIn(); crashImpact(); buildDev(); } }, r);
-    btn('nächster Schritt', () => { const s = MS.stage; if (MS.active !== 'm8') return; if (s === 'crashed') crashDo('propOff'); else if (s === 'kitProp') crashDo('kitProp'); else if (s === 'fitProp') crashDo('propOn'); else if (s === 'tools') crashDo('tools'); else if (s === 'weld') { CR.weldT = 0; MS.stage = 'blow'; syncMis(); save(); } else if (s === 'blow') crashBlow(); buildDev(); }, r);
+    btn('nächster Schritt', () => { const s = MS.stage; if (MS.active !== 'm8') return; if (s === 'crashed') crashDo('propOff'); else if (s === 'kitProp') crashDo('kitProp'); else if (s === 'fitProp') crashDo('propOn'); else if (s === 'tools') crashDo('tools'); else if (s === 'weld') { CR.weldT = 0; MS.stage = 'blow'; syncMis(); save(); } else if (s === 'blow') crashBlow(); else if (s === 'lift') { CR.liftT = 9; } else if (s === 'rise') { if (V.mode === 'dive') suitIn(); tpTo(S.x, -18, S.z, S.h); } buildDev(); }, r);
     btn('zur Kittiwake (zu Fuß)', () => { if (MS.active === 'm8' && M8.indexOf(MS.stage) >= 2 && V.mode === 'dive') { const p = crash.toolsW; diver.x = p.x + (LAND.x - p.x) * 0.15; diver.z = p.z + (LAND.z - p.z) * 0.15; diver.y = floorH(diver.x, diver.z) + 1.75; } }, r);
-    const r2 = row(), l = document.createElement('span'); l.style.fontSize = '11px'; l.textContent = MS.active === 'm8' ? 'Stufe: ' + ({ dive: 'über dem Abgrund abtauchen (Strömung bei 150 m)', current: 'Strömung', crashed: 'abgestürzt: aussteigen, Schraube abbauen', kitProp: 'Schraube der Kittiwake abbauen', fitProp: 'Schraube einsetzen', tools: 'Dose und Schweißgerät an der Tür', weld: 'Riss schweißen', blow: 'Hebel in der Kabine', lift: 'hebt sich' }[MS.stage] || MS.stage) : 'Mission läuft nicht'; r2.appendChild(l); }
+    const r2 = row(), l = document.createElement('span'); l.style.fontSize = '11px'; l.textContent = MS.active === 'm8' ? 'Stufe: ' + ({ dive: 'über dem Abgrund abtauchen (Strömung bei 150 m)', current: 'Strömung', crashed: 'abgestürzt: aussteigen, Schraube abbauen', kitProp: 'Schraube der Kittiwake abbauen', fitProp: 'Schraube einsetzen', tools: 'Dose und Schweißgerät an der Tür', weld: 'Riss schweißen', blow: 'Hebel in der Kabine', lift: 'hebt sich', rise: 'steigt auf (Anblasen)', bottle: 'Flaschenschiff bergen' }[MS.stage] || MS.stage) : 'Mission läuft nicht'; r2.appendChild(l); }
   h3('DIE SÄNGER'); { const r = row(); r.style.flexWrap = 'wrap';
     btn('Buckelwal-Mission starten', () => { devHump = null; MS.done = MS.done.filter((d) => d !== 'm6'); for (const d of ['m1', 'm2', 'm3', 'm4', 'm5']) if (!MS.done.includes(d)) MS.done.push(d); MS.cam = true; MS.active = null; MS.stage = null; MS.hump = null; MS.pageSeen = 6; syncMis(); startMission(MISSIONS[misIdx('m6')]); buildDev(); }, r);
     btn('zu den Buckelwalen', humpGo, r);
@@ -1282,23 +1299,22 @@ function buildDev() {
     const lb = () => (ch2On ? 'Kapitel 2: freigeschaltet (ausschalten)' : 'Kapitel 2 freischalten'), b = btn(lb(), () => { ch2On = !ch2On; try { localStorage.setItem('tiefenlicht.ch2', ch2On ? '1' : '0'); } catch (x) { /* egal */ } c2Pend = false; if (!ch2On && MS.active && isCh2(MS.active)) abortMission(MS.active); syncMis(); save(); b.textContent = lb(); buildDev(); }, r);
     btn('Kapitel 1 als erledigt markieren', () => { for (const m of CH1) if (!MS.done.includes(m.id)) MS.done.push(m.id); if (MS.active && !isCh2(MS.active)) { MS.active = null; MS.stage = null; } MS.cam = true; MS.suit = true; MS.flood = true; MS.fresh = -1; MS.pageSeen = curPage(); syncMis(); save(); buildDev(); }, r);
     btn('Kapitelwechsel jetzt zeigen', () => { if (!ch2On) { note('Erst Kapitel 2 freischalten'); return; } if (!MS.done.includes('m8')) { note('Erst Kapitel 1 abschließen'); return; } if (MS.active) { note('Erst die laufende Mission beenden'); return; } MS.c2.ch = 1; c2Pend = true; toggleDev(false); setTimeout(beginCh2, 600); }, r);
-    btn('Kapitel 2 zurücksetzen', () => { if (MS.active && isCh2(MS.active)) abortMission(MS.active); MS.done = MS.done.filter((d) => !isCh2(d)); MS.c2 = Object.assign(MS.c2, { ch: 1, fresh: -1, got: null, fallY: null }); for (let k = LOG.length - 1; k >= 0; k--) if (LOG[k].ch === 2) LOG.splice(k, 1); c2Pend = false; syncMis(); save(); buildDev(); }, r); }
+    btn('Kapitel 2 zurücksetzen', () => { if (MS.active && isCh2(MS.active)) abortMission(MS.active); MS.done = MS.done.filter((d) => !isCh2(d)); MS.c2 = Object.assign(MS.c2, { ch: 1, fresh: -1, got: null, fallY: null, lens: false, city: false, cityseen: false }); for (let k = LOG.length - 1; k >= 0; k--) if (LOG[k].ch === 2) LOG.splice(k, 1); c2Pend = false; syncMis(); save(); buildDev(); }, r); }
   h3('MISSIONEN STARTEN (vorige gelten als erledigt, das Boot springt hin)');
   { const r = row(); r.style.flexWrap = 'wrap';
     const startC2 = (id, spot) => { if (!ch2On) { ch2On = true; try { localStorage.setItem('tiefenlicht.ch2', '1'); } catch (x) { /* egal */ } } for (const m of CH1) if (!MS.done.includes(m.id)) MS.done.push(m.id); MS.cam = MS.suit = MS.flood = true; MS.fresh = -1; MS.pageSeen = curPage();
       if (MS.active) { const a = MS.active; MS.active = null; MS.stage = null; if (isCh2(a) && CH2) CH2.reset(a); } MS.c2.ch = 2; const i = CH2M.findIndex((m) => m.id === id); MS.done = MS.done.filter((d) => !isCh2(d)); for (const m of CH2M.slice(0, i)) MS.done.push(m.id);
       MS.c2.got = null; syncMis(); MS.c2.fresh = -1; startMission(MISSIONS[misIdx(id)]); const go = () => { if (!CH2) { setTimeout(go, 250); return; } if (spot) devSpot(spot); }; go(); buildDev(); };
-    btn('Staatsqualle (vermessen)', () => startC2('m9', 'siph'), r); btn('Riesenkalmar (im Dunkeln)', () => startC2('m10', 'squid'), r); btn('Hängende Gärten (Laternenfische)', () => startC2('m11', 'lant'), r);
-    btn('Toter Buckelwal (Probe)', () => startC2('m12', 'fall'), r); btn('Leviathan (Vampire, Periskop)', () => startC2('m13', 'vamp'), r); }
+    btn('Mission 1: zur Säule', () => startC2('a1', null), r); btn('Mission 2: Observatorium', () => startC2('a2', null), r); }
   h3('ORTE'); { const r = row(); r.style.flexWrap = 'wrap';
-    for (const [k, n] of [['siph', 'Staatsqualle oben'], ['siphEnd', 'Staatsqualle unten'], ['squid', 'Kalmar-Revier'], ['lant', 'Laternenfische'], ['garden', 'Gärten'], ['fall', 'toter Wal'], ['vamp', 'Vampire'], ['lev', 'Leviathan']]) btn(n, () => { if (!CH2) { note('Kapitel 2 ist noch nicht geladen'); return; } devSpot(k); }, r); }
+    for (const [k, n] of [['pillar', 'Säule'], ['obs', 'Observatorium'], ['stele', 'erster Runenstein'], ['city', 'Becken der Stadt']]) btn(n, () => { if (!CH2) { note('Kapitel 2 ist noch nicht geladen'); return; } devSpot(k); }, r);
+    btn('auf das Podest (zu Fuß)', () => { if (!CH2) return; const p = CH2.eye, put = () => { diver.x = p.x; diver.z = p.z + 0.3; diver.y = p.y + 1.8; }; if (V.mode !== 'dive') { devSpot('door'); setTimeout(() => { setMode('in'); setTimeout(() => { suitOut(); setTimeout(put, 1500); }, 900); }, 600); } else put(); }, r); }
   h3('ABKÜRZUNGEN'); { const r = row(); r.style.flexWrap = 'wrap';
     btn('Licht aus (innen und Scheinwerfer)', () => { cabin.state.lampT = 0.08; MS.floodOn = false; lampApply(); }, r);
-    btn('Kalmar kommt jetzt', () => { if (CH2) CH2.dev.squidNow(); }, r);
-    btn('toter Wal liegt schon', () => { if (CH2) CH2.dev.landWhale(); }, r);
-    btn('Spur gefunden', () => { if (CH2 && MS.active === 'm13') CH2.dev.stage('follow'); }, r);
-    btn('Periskop öffnen', () => { toggleDev(false); setTimeout(openPeri, 200); }, r);
-    const r2 = row(), l = document.createElement('span'); l.style.fontSize = '11px'; l.textContent = 'Kapitel ' + (MS.c2.ch === 2 ? '2 läuft' : '1') + (ch2On ? '' : ' · Kapitel 2 gesperrt') + (CH2 ? ' · geladen' : '') + (MS.active && isCh2(MS.active) ? ' · ' + MS.active + ' Stufe: ' + MS.stage : ''); r2.appendChild(l); }
+    btn('Karte öffnen', () => { if (CH2) { toggleDev(false); setTimeout(() => CH2.openMap(), 200); } }, r);
+    btn('Teleskop öffnen', () => { if (CH2) { if (MS.active === 'a2' && MS.stage !== 'lens' && MS.stage !== 'back') CH2.dev.stage('stars'); toggleDev(false); setTimeout(() => CH2.dev.sky(), 200); } }, r);
+    btn('Kurs notiert, Linse holen', () => { if (CH2) CH2.dev.lensBack(); }, r);
+    const r2 = row(), l = document.createElement('span'); l.style.fontSize = '11px'; l.textContent = 'Kapitel ' + (MS.c2.ch === 2 ? '2 läuft' : '1') + (ch2On ? '' : ' · Kapitel 2 gesperrt') + (CH2 ? ' · geladen' : '') + (MS.active && isCh2(MS.active) ? ' · ' + MS.active + ' Stufe: ' + MS.stage : '') + (MS.c2.lens ? ' · Linse' : '') + (MS.c2.city ? ' · Kurs zur Stadt' : ''); r2.appendChild(l); }
   sec('AUSRÜSTUNG');
   h3('BOOT'); { const r = row(); r.style.flexWrap = 'wrap'; const lb = () => (devDeep ? 'Tiefengrenze: aufgehoben' : 'Tiefengrenze aufheben'), b = btn(lb(), () => { devDeep = !devDeep; try { localStorage.setItem('tiefenlicht.devdeep', devDeep ? '1' : '0'); } catch (x) { /* egal */ } b.textContent = lb(); }, r); }
   { const r = row(), l = document.createElement('span'), v = document.createElement('span'), s = document.createElement('input'); s.type = 'range'; s.min = 1; s.max = 5; s.step = 0.25; s.value = devLamp; l.textContent = 'Scheinwerfer'; v.textContent = devLamp + '×';

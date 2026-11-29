@@ -6,7 +6,7 @@ import { buildCanister, propMaterial } from './props.js';
 import { WRECK, WHALE, GROTTO, HOLE } from './terrain.js';
 
 /** Kassetten: 0 liegt von Anfang an im Deck; die anderen findet man. page = Logbuchseite, die mit ihr kommt */
-export const TAPES = [{ id: 0 }, { id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }, { id: 7 }, { id: 8 }, { id: 9 }];   // 8 und 9 liegen bei Tonscherben (finds.js)
+export const TAPES = [{ id: 0 }, { id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }, { id: 7 }, { id: 8 }, { id: 9 }, { id: 10 }];   // 8 und 9 liegen bei Tonscherben (finds.js), 10 an der Säule (Kapitel 2)
 /** Missionen in ihrer Reihenfolge. page = Seite, an der sie beginnt; tape = was man findet; x/z = Ort der Dose;
  *  off = wo die Dose im Ping-Fächer liegt (-1 linker Rand, 0 Mitte, 1 rechter Rand), fest pro Mission, damit der Fächer nicht springt */
 export const MISSIONS = [
@@ -28,14 +28,11 @@ export const MISSIONS = [
   // Probefahrt: über dem Abgrund tiefer tauchen; bei 150 m reißt eine Strömung das Boot auf das Plateau an der Abgrundwand (crash.js). Dort liegt die Kittiwake:
   // ihre Schraube ersetzt die verbogene, hinter ihrer Tür liegen Dose (Seite und Kassette) und Schweißgerät für den Riss im Tank. Danach gilt die Grenze von 450 m.
   // Keine Dose im üblichen Sinn: x/z stehen nur der Ordnung halber bei der Kittiwake
-  { id: 'm8', page: 8, tape: 7, crash: true, x: -227.2, z: 552.2, yaw: 0, off: 0 },
-  // ---------- Kapitel 2 „Was unter dem Licht lebt“: keine Dosen, keine Kassetten; jede Mission beginnt an einer eigenen Notiz im neuen Logbuch (page2).
-  // Ablauf und Orte stehen in chapter2.js; x/z hier nur der Ordnung halber
-  { id: 'm9', ch2: true, page2: 0, tape: null, x: 60, z: 700, yaw: 0 },      // Staatsqualle vermessen
-  { id: 'm10', ch2: true, page2: 1, tape: null, x: 150, z: 860, yaw: 0 },    // Riesenkalmar im Dunkeln fotografieren
-  { id: 'm11', ch2: true, page2: 2, tape: null, x: 301, z: 1111, yaw: 0 },   // den Laternenfischen zu den hängenden Gärten folgen
-  { id: 'm12', ch2: true, page2: 3, tape: null, x: -140, z: 1138, yaw: 0 },  // toter Buckelwal: parken, Probe nehmen
-  { id: 'm13', ch2: true, page2: 4, tape: null, x: 20, z: 1180, yaw: 0 },    // Vampirtintenfische, Periskop, rote Spur, der Leviathan
+  { id: 'm8', page: 8, tape: 7, pages: 2, crash: true, x: -227.2, z: 552.2, yaw: 0, off: 0 },
+  // ---------- Kapitel 2 „Die alte Karte“ (kap2.js): keine Dosen; jede Mission beginnt an einer eigenen Notiz im neuen Logbuch (page2).
+  // Das Sonar zeigt hier kein Ziel: man navigiert mit der alten Karte. x/z nur der Ordnung halber
+  { id: 'a1', ch2: true, page2: 0, tape: 10, x: -786, z: 168, yaw: 0 },     // mit der alten Karte zur umgestürzten Säule; dort Kassette, zweites Kartenblatt, Sternenkarte
+  { id: 'a2', ch2: true, page2: 1, tape: null, x: -740, z: -540, yaw: 0 },  // zum Observatorium, durchs Teleskop den Kurs zur Stadt finden, die Linse mitnehmen
 ];
 /** Kapitel 1 und 2: welche Missionen zu welchem Kapitel gehören */
 export const CH1 = MISSIONS.filter((m) => !m.ch2), CH2M = MISSIONS.filter((m) => m.ch2);
