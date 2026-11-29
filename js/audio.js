@@ -155,6 +155,9 @@ export function createAudio() {
     // 9 = Leuchtfeuer: E-lydisch, hell und weit, lange schwebende Töne, die gleiten, und ab und zu eine Glocke ganz oben
     { ch: [[40, [64, 68, 71, 75, 78]], [42, [66, 69, 73, 76, 78]], [37, [61, 64, 68, 71, 76]], [44, [63, 68, 71, 75, 80]], [40, [64, 66, 71, 75, 76]], [42, [61, 66, 70, 73, 78]]], L: 12, pad: 1300, padV: 0.0045, bass: 0.04, n: 5, gap: 1.6, skip: 0.3, type: 'sine', oct: 12, rel: 4, vol: 0.02, send: 2.2,
       glide: 0.2, bell: { n: 3, skip: 0.5, vol: 0.011 } },
+    // 10 = Die Säule (Kapitel 2): a-dorisch in Quarten und Quinten, alt und feierlich wie ein Tempel unter Wasser; langsame, tiefe Klänge, darüber einzelne Glocken, ein wenig Gleiten
+    { ch: [[33, [57, 62, 64, 69, 74]], [31, [55, 62, 64, 67, 74]], [36, [55, 60, 62, 67, 72]], [29, [57, 60, 65, 69, 76]], [33, [57, 64, 66, 69, 76]], [28, [55, 59, 64, 69, 71]]], L: 13, pad: 1250, padV: 0.0055, bass: 0.05, n: 5, gap: 1.5, skip: 0.32, type: 'sine', oct: 12, rel: 3.6, vol: 0.02, send: 2.1,
+      glide: 0.35, bell: { n: 3, skip: 0.4, vol: 0.012 } },
   ];
   let trk = 0;
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
