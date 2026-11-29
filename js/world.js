@@ -13,7 +13,7 @@ import { reverseStep } from './reverse.js';
 import { createSurface } from './surface.js';
 import { borderStep } from './border.js';
 import { PM } from './perfmon.js';
-import { obsEnsure, obsActive, OBS_SPHERES, obsSDF, TUBE_HIT } from './obs.js';
+import { obsStep, obsActive, OBS_SPHERES, obsSDF, TUBE_HIT } from './obs.js';
 import { OBSV } from './atlantis.js';
 
 export const CS = 64, NQ = 40, STEP = CS / NQ, SITE = 320, LOAD = 188, DROP = 236;
@@ -21,6 +21,7 @@ export const PAL = { cyan: [0.25, 0.9, 1.0], blue: [0.3, 0.56, 1.0], violet: [0.
 const COOL = [PAL.cyan, PAL.cyan, PAL.blue, PAL.violet], DUSK = [PAL.violet, PAL.violet, PAL.blue, PAL.lilac], REEF = [PAL.turq, PAL.lilac, PAL.peach, PAL.violet, PAL.turq], WARM = [[1.0, 0.36, 0.08], PAL.peach, PAL.orange];
 const cell = (v) => Math.floor(v / CS), key = (ix, iz) => ix + ',' + iz, h2 = (a, b) => ((Math.imul(a, 73856093) ^ Math.imul(b, 19349663)) >>> 0) || 1;
 const newItems = () => ({ rocks: [], kelp: [], kelpA: [], sgrass: [], cry: [], coral: [[], [], [], [], []], peb: [], grass: [], jelly: [], fish: [], bub: [], dots: [], glows: [], spheres: [], wreck: null, props: [] });
+const cloneItems = (b) => { const it = newItems(); for (const k in b) { const v = b[k]; it[k] = k === 'coral' ? v.map((a) => a.slice()) : Array.isArray(v) ? v.slice() : v; } return it; };
 const mainDist = (x, z) => (z > -185 && z < 172 ? Math.abs(x - cxAt(z)) : 999);
 
 // ---------- Bausteine: schreiben in die Liste einer Kachel ----------
@@ -92,28 +93,34 @@ function placer(R) {
 const ATLPAL = [[1.0, 0.32, 0.22], [1.0, 0.58, 0.2], [1.0, 0.84, 0.3], [0.25, 0.85, 0.78], [0.62, 0.42, 1.0], [1.0, 0.45, 0.55]];
 /** Kerne der Tangwälder, in denen der Tang zum Dickicht wird (0..1) */
 export function denseK(x, z) { const f = forestK(x, z); if (f < 0.8) return 0; return smooth(0.8, 0.97, f) * smooth(0.5, 0.6, noise(x * 0.026 + 1.3, z * 0.026 - 4.4)); }
-function atlLife(it, P, x0, z0) {
+function* atlLife(it, P, x0, z0) {
   const { R, rr } = P; let mx = 0; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]]) mx = Math.max(mx, atlK(x0 + a * CS, z0 + b * CS)); if (mx < 0.25) return;
   const ok = (x, z) => atlK(x, z) >= 0.25;
   // Riesentang: dicht in den Wäldern (mit schmalen Sandwegen), einzeln überall sonst
   for (let i = 0; i < 140; i++) {
+    if (i % 35 === 34) yield;
     const x = x0 + R() * CS, z = z0 + R() * CS, fk = forestK(x, z); if (R() > 0.035 + 0.965 * fk || !ok(x, z) || (fk > 0.2 && pathK(x, z) > 0.5)) continue;
     const y = floorH(x, z); if (y < -112 || steep(x, z) > 4.5 || rockSDF(x, y + 1.5, z) < 1.8) continue;
     const h = Math.min(fk > 0.2 ? rr(16, 34) * (0.5 + 0.5 * fk) : rr(7, 18), -9 - y); if (h < 3) continue;
     it.kelpA.push(x, y - 0.3, z, h, R() * 6.3, R() * 6.3, R() < 0.16 ? rr(0.6, 1) : rr(0, 0.25));
   }
+  yield;
   // Tangdickicht: in manchen Kernen der Wälder steht der Tang so eng, dass man nur noch wenige Meter weit sieht
   for (let i = 0; i < 900; i++) {
+    if (i % 150 === 149) yield;
     const x = x0 + R() * CS, z = z0 + R() * CS, dk = denseK(x, z); if (R() > dk || !ok(x, z)) continue;
     const y = floorH(x, z); if (y < -112 || steep(x, z) > 5 || rockSDF(x, y + 1.5, z) < 1.2) continue;
     const h = Math.min(rr(18, 36), -9 - y); if (h < 4) continue;
     it.kelpA.push(x, y - 0.3, z, h, R() * 6.3, R() * 6.3, R() < 0.16 ? rr(0.6, 1) : rr(0, 0.25));
   }
   // Seegraswiesen auf den Dünen: feine, lange Halme, in den Wiesen sehr dicht, dazwischen nur vereinzelt
+  yield;
   for (let i = 0; i < 2400; i++) {
+    if (i % 100 === 99) yield;
     const x = x0 + R() * CS, z = z0 + R() * CS, mk = smooth(0.42, 0.6, noise(x * 0.018 + 3.7, z * 0.018 - 8.1) * 0.6 + noise(x * 0.07, z * 0.07) * 0.4); if (R() > 0.03 + 0.97 * mk * mk || !ok(x, z)) continue;
     const y = floorH(x, z); if (y < -110 || steep(x, z) > 3.4 || rock2D(x, z) < 0.6) continue; it.sgrass.push(x, y - 0.08, z, rr(0.9, 1.9), R() * 6.3, R() * 6.3);
   }
+  yield;
   // Korallen und Schwämme am Fuß der Felsen, wie Blumenbeete
   for (let i = 0; i < 14; i++) { const x = x0 + R() * CS, z = z0 + R() * CS, r = rock2D(x, z); if (r < 0.4 || r > 5.5 || !ok(x, z) || floorH(x, z) < -105) continue; P.coral(it, x, z, 2 + Math.floor(R() * 3), 0.6, 2.0, ATLPAL, 2.6); }
   // Fische und Quallen im freien Wasser
@@ -240,13 +247,14 @@ function handmade() {
 }
 
 // ---------- alles Übrige entsteht je Kachel nach Regeln ----------
-function procedural(ix, iz, it) {
+function* procedural(ix, iz, it) {
   const R = rng(h2(ix, iz)), P = placer(R), rr = P.rr, x0 = ix * CS, z0 = iz * CS;
   const free = (x, z) => mainDist(x, z) > 48 && Math.hypot(x - GROTTO.x, z - GROTTO.z) > 36 && Math.hypot(x - WRECK.x, z - WRECK.z) > 52 && Math.hypot(x - HOLE.x, z - HOLE.z) > 24;
   const pt = () => { const x = x0 + R() * CS, z = z0 + R() * CS, h = floorH(x, z); return { x, z, h, c: shelfH(x, z) - h, ok: free(x, z) && plainK(x, z) < 0.15 && Math.hypot(x - BELL.x, z - BELL.z) > 16 && atlK(x, z) < 0.25 }; };
   for (let i = 0; i < 3; i++) { const p = pt(); if (p.ok && p.c > 18 && p.h > -115) P.spire(it, p.x, p.z, rr(9, 27), rr(2.2, 4.8), rr(0.02, 0.2), R() * 40); }
   for (let i = 0; i < 7; i++) { const p = pt(); if (p.ok && p.h > -120) P.boulder(it, p.x, p.z, Math.pow(R(), 2) * 4.2 + 1.1); }
-  for (let i = 0; i < 10; i++) { const p = pt(); if (p.ok && (p.c > 8 || R() < 0.45)) P.kelpPatch(it, p.x, p.z, 8 + Math.floor(R() * 16), p.h < -50 ? 1.35 : 1); }
+  for (let i = 0; i < 10; i++) { const p = pt(); if (p.ok && (p.c > 8 || R() < 0.45)) P.kelpPatch(it, p.x, p.z, 8 + Math.floor(R() * 16), p.h < -50 ? 1.35 : 1); if (i % 4 === 3) yield; }
+  yield;
   for (let i = 0; i < 3; i++) { const p = pt(); if (p.ok && p.c > 8 && p.h > -98) P.coral(it, p.x, p.z, 3 + Math.floor(R() * 4), 0.7, 2.0, R() < 0.25 ? [PAL.peach, PAL.lilac, PAL.turq] : REEF, 3.5); }
   for (let i = 0; i < 3; i++) { const p = pt(); if (!p.ok || p.c < 9 || p.h < -98 || R() > 0.62) continue; const q = R(), pal = q < 0.4 ? COOL : q < 0.8 ? DUSK : [PAL.turq, PAL.cyan]; P.tuft(it, p.x, p.z, 5 + Math.floor(R() * 5), 0.4, rr(1.3, 3), pal, 1.0); if (R() < 0.55) P.coral(it, p.x + rr(-2, 2), p.z + rr(-2, 2), 3 + Math.floor(R() * 5), 0.7, 2.0, REEF, 4); if (R() < 0.5) P.dots(it, p.x, p.h + 1.2, p.z, 14, 4, pal); }
   for (let i = 0; i < 2; i++) { const p = pt(); if (p.ok && p.c > 5 && p.h > -98 && R() < 0.5) P.coral(it, p.x, p.z, 4 + Math.floor(R() * 6), 0.8, 2.4, R() < 0.3 ? [PAL.peach, PAL.orange, PAL.lilac] : REEF, 5); }
@@ -257,7 +265,7 @@ function procedural(ix, iz, it) {
     const gx = floorH(p.x + 4, p.z) - floorH(p.x - 4, p.z), gz = floorH(p.x, p.z + 4) - floorH(p.x, p.z - 4);
     P.school(it, p.x, Math.max(-96, Math.min(-13, Math.max(p.h, -100) + rr(9, 22))), p.z, rr(4, 7), rr(10, 19), 50 + Math.floor(R() * 70), Math.atan2(gx, gz) + Math.PI / 2);
   }
-  if (x0 < -330) atlLife(it, P, x0, z0);
+  if (x0 < -330) { yield; yield* atlLife(it, P, x0, z0); }
   // Fundstelle, falls eine in dieser Kachel liegt
   const s = siteAt(Math.floor(x0 / SITE), Math.floor(z0 / SITE));
   if (s && cell(s.x) === ix && cell(s.z) === iz) {
@@ -326,16 +334,18 @@ export function createWorld(scene, life) {
     if (r.spots.length) { const it = atlSpots(r.spots, h2(ch.ix + 77, ch.iz - 51)); for (const mm of [...life.build(it, ch.ix * CS + CS / 2, ch.iz * CS + CS / 2), atlKelpMesh(it.kelpA, ch.ix * CS + CS / 2, ch.iz * CS + CS / 2), atlGrassMesh(it.sgrass, ch.ix * CS + CS / 2, ch.iz * CS + CS / 2)]) if (mm) { scene.add(mm); ch.meshes.push(mm); if (mm.userData.small && !W.small) mm.visible = false; } }
     ch.atlDone = true;
   }
-  const hh = new Float32Array((NQ + 3) * (NQ + 3)), M = NQ + 3;
+  const M = NQ + 3;
   let dirty = true, lastKey = '';
 
-  const STN = ['Kachel bauen: Gelände', 'Kachel bauen: Felsen & Dinge', 'Kachel bauen: Leben'];
-  function stage(ch) { PM.m(STN[ch.stage] || 'Kachel bauen', () => stage0(ch)); }
-  function stage0(ch) {
-    const x0 = ch.ix * CS, z0 = ch.iz * CS;
-    if (ch.stage === 0) {                                        // Gelände
+  // Eine Kachel entsteht in vier Schritten: Gelände, was dort steht (Platzierung), Felsen, Leben. Der Aufbau ist ein Generator:
+  // nach jedem yield darf ein Bild gezeichnet werden, W.update gibt ihm pro Bild nur ein paar Millisekunden (BUILD_MS).
+  // ch.stage zählt die fertigen Schritte (4 = fertig).
+  const STN = ['Kachel bauen: Gelände', 'Kachel bauen: Platzierung', 'Kachel bauen: Felsen', 'Kachel bauen: Leben'], BUILD_MS = 5;
+  function* chunkGen(ch) {
+    const x0 = ch.ix * CS, z0 = ch.iz * CS, hh = new Float32Array(M * M);   // eigenes Höhenfeld je Kachel: mehrere Kacheln können gleichzeitig halb fertig sein
+    {                                                            // Gelände
       let lo = 1e9, hi = -1e9;
-      for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) hh[j * M + i] = floorH(x0 + (i - 1) * STEP, z0 + (j - 1) * STEP);
+      for (let j = 0; j < M; j++) { for (let i = 0; i < M; i++) hh[j * M + i] = floorH(x0 + (i - 1) * STEP, z0 + (j - 1) * STEP); if (j % 3 === 2) yield; }
       const n = NQ + 1, pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), idx = new Uint16Array(NQ * NQ * 6);
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const o = (j * n + i) * 3, q = (j + 1) * M + i + 1, h = hh[q], dx = hh[q + 1] - hh[q - 1], dz = hh[q + M] - hh[q - M], l = Math.hypot(dx, 2 * STEP, dz);
@@ -350,24 +360,37 @@ export function createWorld(scene, life) {
         if (Math.abs(pos[a * 3 + 1] - pos[d * 3 + 1]) < Math.abs(pos[b * 3 + 1] - pos[c * 3 + 1])) { idx[q++] = a; idx[q++] = c; idx[q++] = d; idx[q++] = a; idx[q++] = d; idx[q++] = b; } else { idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; }
       }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setIndex(new T.BufferAttribute(idx, 1));
-      { const ak = new Float32Array(n * n); let any = false; if (x0 < -330) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = atlK(pos[(j * n + i) * 3], pos[(j * n + i) * 3 + 2]); ak[j * n + i] = v; if (v > 0) any = true; }
+      yield;
+      { const ak = new Float32Array(n * n); let any = false; if (x0 < -330) for (let j = 0; j < n; j++) { for (let i = 0; i < n; i++) { const v = atlK(pos[(j * n + i) * 3], pos[(j * n + i) * 3 + 2]); ak[j * n + i] = v; if (v > 0) any = true; } if (j % 14 === 13) yield; }
         g.setAttribute('aAtl', new T.BufferAttribute(ak, 1)); g.setAttribute('aOcc', new T.BufferAttribute(new Float32Array(n * n), 1)); ch.terr = g;
         if (any && tileHasRock(ch.ix, ch.iz)) atl.request(ch.key, ch.ix, ch.iz, (r) => atlAttach(ch, r)); }
       g.boundingSphere = new T.Sphere(new T.Vector3(x0 + CS / 2, (lo + hi) / 2, z0 + CS / 2), Math.hypot(CS * 0.71, (hi - lo) / 2) + 1);
       const m = new T.Mesh(g, matT); scene.add(m); ch.meshes.push(m); ch.tris += idx.length / 3;
-    } else if (ch.stage === 1) {                                 // was hier steht, dann die Felsen
-      const it = HAND.get(ch.key) || newItems(); if (!it.done) { procedural(ch.ix, ch.iz, it); { const ak = atlK(ch.ix * CS + CS / 2, ch.iz * CS + CS / 2); placer(rng(h2(ch.ix + 911, ch.iz - 377))).ground(it, ch.ix * CS, ch.iz * CS, CS, Math.round(260 * (1 - 0.8 * ak)), 15); } it.done = true; } ch.items = it;
-      ch.spheres = it.spheres.slice();
+    }
+    ch.stage = 1; yield;
+    {                                                            // was hier steht
+      const base = HAND.get(ch.key), it = base ? cloneItems(base) : newItems(); yield* procedural(ch.ix, ch.iz, it); yield;
+      // Kies und Steinchen in Portionen, dann das Seegras: dieselbe Zufallsfolge wie in einem Stück
+      { const ak = atlK(ch.ix * CS + CS / 2, ch.iz * CS + CS / 2), gp = placer(rng(h2(ch.ix + 911, ch.iz - 377))), nPeb = Math.round(260 * (1 - 0.8 * ak));
+        for (let k = 0; k < 4; k++) { gp.ground(it, ch.ix * CS, ch.iz * CS, CS, Math.round(nPeb * (k + 1) / 4) - Math.round(nPeb * k / 4), 0); yield; }
+        gp.ground(it, ch.ix * CS, ch.iz * CS, CS, 0, 15); }
+      ch.items = it;
+    }
+    ch.stage = 2; yield;
+    {                                                            // Felsen, Wrack, Walskelett, Glocke
+      const it = ch.items; ch.spheres = it.spheres.slice();
       const g = buildRocks(it.rocks, ch.spheres); if (g) { const m = new T.Mesh(g, matR); scene.add(m); ch.meshes.push(m); ch.tris += g.index.count / 3; }
       if (it.wreck) for (const m of buildWreck(it.wreck)) { scene.add(m); ch.meshes.push(m); ch.tris += m.geometry.index.count / 3; }
       for (const geo of it.props) { const m = new T.Mesh(geo, propMaterial()); m.frustumCulled = true; scene.add(m); ch.meshes.push(m); ch.tris += geo.index.count / 3; }
       ch.glows = it.glows;
-    } else {                                                     // Leben
+    }
+    ch.stage = 3; dirty = true; yield;
+    {                                                            // Leben
       for (const m of life.build(ch.items, ch.ix * CS + CS / 2, ch.iz * CS + CS / 2)) { scene.add(m); ch.meshes.push(m); }
       for (const m of [atlKelpMesh(ch.items.kelpA, ch.ix * CS + CS / 2, ch.iz * CS + CS / 2), atlGrassMesh(ch.items.sgrass, ch.ix * CS + CS / 2, ch.iz * CS + CS / 2)]) if (m) { scene.add(m); ch.meshes.push(m); if (m.userData.small && !W.small) m.visible = false; }   // Riesentang und Seegras im Atlantis-Biom
       dirty = true;
     }
-    ch.stage++; if (ch.stage === 3) W.built++;
+    ch.stage = 4; W.built++;
   }
   const nearBase = [], dyn = [], dynAt = { x: 1e9, y: 1e9, z: 1e9 }, atlCol = makeAtlCol(rockSDF, rock2D, floorH); W.near = nearBase;
   // Felskollision: kleine Kugeln auf festem Raster an der Felsoberfläche (atlcol.js), nur das Vorzeichen des Felsfeldes zählt
@@ -399,9 +422,12 @@ export function createWorld(scene, life) {
     for (let a = cx - rc; a <= cx + rc; a++) for (let b = cz - rc; b <= cz + rc; b++) {
       const d = Math.hypot((a + 0.5) * CS - x, (b + 0.5) * CS - z); if (d > LOAD) continue;
       const k = key(a, b); let ch = W.chunks.get(k); if (!ch) { ch = { ix: a, iz: b, key: k, stage: 0, meshes: [], spheres: [], glows: [], tris: 0, items: null }; W.chunks.set(k, ch); }
-      if (ch.stage < 3) { ch.d = d; todo.push(ch); }
+      if (ch.stage < 4) { ch.d = d; todo.push(ch); }
     }
-    if (todo.length) { todo.sort((p, q) => p.d - q.d); let i = 0; while (steps > 0 && i < todo.length) { stage(todo[i]); steps--; if (todo[i].stage === 3) i++; } }
+    // Kacheln weiterbauen, die nächsten zuerst: steps = Infinity baut alles sofort (Start, Teleport), sonst gibt es pro Bild BUILD_MS Millisekunden
+    if (todo.length && steps > 0) { todo.sort((p, q) => p.d - q.d); const t0 = performance.now(); let i = 0;
+      while (i < todo.length && (steps === Infinity || performance.now() - t0 < BUILD_MS)) { const ch = todo[i]; if (!ch.job) ch.job = chunkGen(ch);
+        if (PM.m(STN[ch.stage] || 'Kachel bauen', () => ch.job.next()).done) { ch.job = null; i++; } } }
     for (const ch of W.chunks.values()) if (Math.hypot((ch.ix + 0.5) * CS - x, (ch.iz + 0.5) * CS - z) > DROP) drop(ch);
     PM.m('Atlantis-Aufträge', () => atl.pump(x, z));
     reverseStep(); borderStep(x, z);
@@ -412,7 +438,8 @@ export function createWorld(scene, life) {
       // Observatorium: das Boot stößt an Kugeln rund um den Bau; der Taucher hat dort seine eigene Begehung (obs.js), darum für ihn
       // weder diese Kugeln noch die Felskugeln auf dem Plateau (sonst schieben sie ihn über den Boden)
       const od = Math.hypot(x - OBSV.x, z - OBSV.z);
-      if (od < 420 && !W.obs) W.obs = PM.m('Observatorium bauen', () => obsEnsure(scene));
+      // Observatorium: ab 650 m in Etappen bauen (4 ms pro Bild, beim Springen alles sofort); fertig ist es lange, bevor man es bei 280 m sieht
+      if (od < 650 && !W.obs) W.obs = PM.m('Observatorium bauen', () => obsStep(scene, steps === Infinity ? Infinity : 4));
       if (W.obs) { const v = od < 280; if (W.obs.visible !== v) { W.obs.visible = v; for (const m of W.obs.userData.rays) m.visible = v; } }
       if (od < 110) { const dive = typeof window !== 'undefined' && window.__sub && window.__sub.V && window.__sub.V.mode === 'dive';
         W.near = dive ? W.near.filter((s) => Math.hypot(s.x - OBSV.x, s.z - OBSV.z) > OBSV.r + 8 || s.y < OBSV.top - 4) : W.near.concat(OBS_SPHERES); } }
@@ -423,7 +450,7 @@ export function createWorld(scene, life) {
     const k = key(cx, cz);
     if (dirty || k !== lastKey) {
       lastKey = k; dirty = false; nearBase.length = 0; W.glows.length = 0; W.tris = 0;
-      for (const ch of W.chunks.values()) { W.tris += ch.tris; if (ch.stage < 2) continue; for (const g of ch.glows) W.glows.push(g); if (Math.abs(ch.ix - cx) <= 1 && Math.abs(ch.iz - cz) <= 1) for (const s of ch.spheres) nearBase.push(s); }
+      for (const ch of W.chunks.values()) { W.tris += ch.tris; if (ch.stage < 3) continue; for (const g of ch.glows) W.glows.push(g); if (Math.abs(ch.ix - cx) <= 1 && Math.abs(ch.iz - cz) <= 1) for (const s of ch.spheres) nearBase.push(s); }
       for (const g of W.extra) W.glows.push(g);
     }
     return todo.length;
