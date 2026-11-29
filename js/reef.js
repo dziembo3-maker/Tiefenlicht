@@ -494,7 +494,7 @@ export function createReefLife(scene) {
       if (dA < scare && g.flee <= 0) { retarget(g, avoid, true); g.flee = 4; g.rest = 0; }
       // Bodentiere: liegen still; ab und zu (oder wenn das Boot kommt) ein Stück weiter
       if (c.floor && g.rest > 0) {
-        g.rest -= dt; const fl = floorH(g.x, g.z); g.y += (fl + (c === C.ray ? 0.06 : 0.04) * g.mem[0].size - g.y) * Math.min(1, dt * 2); g.pitch = 0;
+        g.rest -= dt; g.cs = 0; const fl = floorH(g.x, g.z); g.y += (fl + (c === C.ray ? 0.06 : 0.04) * g.mem[0].size - g.y) * Math.min(1, dt * 2); g.pitch = 0;
         if (g.rest <= 0) retarget(g, sub, false);
       } else {
         g.re -= dt; const dT = Math.hypot(g.tx - g.x, g.tz - g.z);
@@ -507,18 +507,33 @@ export function createReefLife(scene) {
         const wy = Math.atan2(dx, dz), wp = Math.max(-0.4, Math.min(0.4, Math.atan2(dy, Math.hypot(dx, dz)))), tr = c.turn * (g.flee > 0 ? 2 : 1);
         g.yaw = wrap(g.yaw + Math.max(-tr * dt, Math.min(tr * dt, wrap(wy - g.yaw)))); g.pitch += (wp - g.pitch) * Math.min(1, dt * 1.2);
         const sp = g.sp * (g.flee > 0 ? 2.2 : 1) * (c.floor ? 1 : 0.9 + 0.1 * Math.sin(g.mem[0].w + g.re));
-        g.x += Math.sin(g.yaw) * Math.cos(g.pitch) * sp * dt; g.z += Math.cos(g.yaw) * Math.cos(g.pitch) * sp * dt; g.y += Math.sin(g.pitch) * sp * dt;
+        g.cs = sp; g.x += Math.sin(g.yaw) * Math.cos(g.pitch) * sp * dt; g.z += Math.cos(g.yaw) * Math.cos(g.pitch) * sp * dt; g.y += Math.sin(g.pitch) * sp * dt;
         const fl = floorH(g.x, g.z), mh = c.floor ? 0.05 : c.minH || 0.6; if (c.minH && g.y < fl + mh) g.y += (fl + mh - g.y) * Math.min(1, dt * 1.5); if (g.y < fl + mh * 0.7) g.y = fl + mh * 0.7; if (g.y > -6) g.y = -6;   // der Manta hält Abstand zum Grund
       }
-      // die einzelnen Tiere: folgen ihrem Platz in der Gruppe, schwanken ein wenig, weichen dem Boot einzeln aus
-      const cy = Math.cos(g.yaw), sy = Math.sin(g.yaw), moving = !(c.floor && g.rest > 0), k = Math.min(1, dt * (g.mem.length > 1 ? 1.4 : 6));
+      // die einzelnen Tiere. Einzelgänger sitzen genau auf dem Gruppenpunkt. Im Schwarm hat jedes Tier seinen Platz in Weltrichtung;
+      // der dreht sich nur ganz langsam mit der Schwimmrichtung mit. In einer Kurve schwenkt der Schwarm deshalb nicht wie auf einer
+      // Drehscheibe herum: jedes Tier schwimmt selbst hinterher und schaut dorthin, wohin es gerade schwimmt.
+      const cy = Math.cos(g.yaw), sy = Math.sin(g.yaw), moving = !(c.floor && g.rest > 0), many = g.mem.length > 1, cs = g.cs || 0;
+      const lvx = Math.sin(g.yaw) * Math.cos(g.pitch) * cs, lvy = Math.sin(g.pitch) * cs, lvz = Math.cos(g.yaw) * Math.cos(g.pitch) * cs;
       for (const f of g.mem) {
-        f.w += dt * 0.7; const wob = g.mem.length > 1 ? 0.35 : 0;
-        const tx = g.x + f.o[0] * cy + f.o[2] * sy + Math.sin(f.w) * wob, ty = g.y + f.o[1] + Math.sin(f.w * 1.3) * wob * 0.5, tz = g.z - f.o[0] * sy + f.o[2] * cy + Math.cos(f.w * 0.8) * wob;
-        f.x += (tx - f.x) * k; f.y += (ty - f.y) * k; f.z += (tz - f.z) * k;
+        f.w += dt * 0.7;
+        if (!many) {
+          f.x += (g.x - f.x) * Math.min(1, dt * 6); f.y += (g.y - f.y) * Math.min(1, dt * 6); f.z += (g.z - f.z) * Math.min(1, dt * 6);
+          const dyaw = wrap(g.yaw - f.yaw); f.yaw = wrap(f.yaw + dyaw * Math.min(1, dt * 3)); f.pitch = g.pitch; f.roll += (-dyaw * 0.6 - f.roll) * Math.min(1, dt * 2);
+        } else {
+          const rx = f.o[0] * cy + f.o[2] * sy, rz = -f.o[0] * sy + f.o[2] * cy;
+          if (f.ox === undefined) { f.ox = rx; f.oz = rz; f.vx = lvx; f.vy = lvy; f.vz = lvz; }
+          const kr = Math.min(1, dt * 0.12); f.ox += (rx - f.ox) * kr; f.oz += (rz - f.oz) * kr;
+          const tx = g.x + f.ox + Math.sin(f.w) * 0.35, ty = g.y + f.o[1] + Math.sin(f.w * 1.3) * 0.18, tz = g.z + f.oz + Math.cos(f.w * 0.8) * 0.35;
+          let ex = (tx - f.x) * 0.7, ey = (ty - f.y) * 0.7, ez = (tz - f.z) * 0.7; const el = Math.hypot(ex, ey, ez), em = cs * 0.8 + 0.8; if (el > em) { ex *= em / el; ey *= em / el; ez *= em / el; }
+          const kv = Math.min(1, dt * 1.6); f.vx += (lvx + ex - f.vx) * kv; f.vy += (lvy + ey - f.vy) * kv; f.vz += (lvz + ez - f.vz) * kv;
+          f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
+          const hs = Math.hypot(f.vx, f.vz), wy = hs > 0.15 ? Math.atan2(f.vx, f.vz) : g.yaw, dyaw = wrap(wy - f.yaw);
+          f.yaw = wrap(f.yaw + dyaw * Math.min(1, dt * 3)); f.pitch += (Math.max(-0.5, Math.min(0.5, Math.atan2(f.vy, Math.max(hs, 0.3)))) - f.pitch) * Math.min(1, dt * 2);
+          f.roll += (-dyaw * 0.6 - f.roll) * Math.min(1, dt * 2);
+        }
         const bx = f.x - avoid.x, by = f.y - avoid.y, bz = f.z - avoid.z, bd = Math.hypot(bx, by, bz) || 1; const ar = g.forest && c.close ? 2.5 : 4.5; if (bd < ar && c !== C.manta) { const w = (ar - bd) * dt * 3; f.x += bx / bd * w; f.y += by / bd * w * 0.4; f.z += bz / bd * w; }
         const flo = floorH(f.x, f.z); if (f.y < flo + 0.04 * f.size) f.y = flo + 0.04 * f.size;
-        const dyaw = wrap(g.yaw + (g.mem.length > 1 ? Math.sin(f.w * 0.9) * 0.15 : 0) - f.yaw); f.yaw = wrap(f.yaw + dyaw * Math.min(1, dt * 3)); f.pitch = g.pitch; f.roll += (-dyaw * 0.6 - f.roll) * Math.min(1, dt * 2);
         const rate = moving ? (g.flee > 0 ? 1.7 : 1) : 0.35; f.amp = moving ? (g.flee > 0 ? 1.3 : 1) : 0.15;
         f.ph = (f.ph + dt * c.beat * 2 * PI * rate) % (PI * 2000);
       }
