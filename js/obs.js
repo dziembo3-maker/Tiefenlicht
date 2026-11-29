@@ -86,34 +86,42 @@ const n2 = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g 
 function colorize(g, rgb) { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(rgb, i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); return g; }
 function merge(list) {   // Zusammenführung (Position, Normale, Farbe, UV, aL = Ort im Bauteil für Holzmaserung), alle ohne Index
   let n = 0; for (const g of list) n += g.attributes.position.count;
-  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), UV = new Float32Array(n * 2), L = new Float32Array(n * 3); let o = 0;
-  for (const g of list) { const c = g.attributes.position.count; P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.set(g.attributes.color.array, o * 3); if (g.attributes.uv) UV.set(g.attributes.uv.array, o * 2); if (g.attributes.aL) L.set(g.attributes.aL.array, o * 3); o += c; }
-  const m = new T.BufferGeometry(); m.setAttribute('position', new T.BufferAttribute(P, 3)); m.setAttribute('normal', new T.BufferAttribute(N, 3)); m.setAttribute('color', new T.BufferAttribute(C, 3)); m.setAttribute('uv', new T.BufferAttribute(UV, 2)); m.setAttribute('aL', new T.BufferAttribute(L, 3)); return m;
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), UV = new Float32Array(n * 2), L = new Float32Array(list.some((g) => g.attributes.aL) ? n * 3 : 0); let o = 0;
+  for (const g of list) { const c = g.attributes.position.count; P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.set(g.attributes.color.array, o * 3); if (g.attributes.uv) UV.set(g.attributes.uv.array, o * 2); if (g.attributes.aL && L.length) L.set(g.attributes.aL.array, o * 3); o += c; }
+  const m = new T.BufferGeometry(); m.setAttribute('position', new T.BufferAttribute(P, 3)); m.setAttribute('normal', new T.BufferAttribute(N, 3)); m.setAttribute('color', new T.BufferAttribute(C, 3)); m.setAttribute('uv', new T.BufferAttribute(UV, 2));
+  if (list.some((g) => g.attributes.aL)) m.setAttribute('aL', new T.BufferAttribute(L, 3));   // Ort im Bauteil nur für Holz: spart sonst ein Fünftel Speicher auf der Grafikkarte
+  return m;
 }
 const ni = (g) => g.index ? g.toNonIndexed() : g;
 function blade(x, y, z, h, w, col, bend) { const g = new T.PlaneGeometry(w, h, 1, 4); const p = g.attributes.position, a = R() * 6.28;
   for (let i = 0; i < p.count; i++) { const v = p.getY(i) / h + 0.5, bx = p.getX(i) * (1 - v * 0.8); const o = bend * v * v; p.setXYZ(i, x + Math.cos(a) * bx + Math.cos(a + 1.57) * o, y + v * h, z + Math.sin(a) * bx + Math.sin(a + 1.57) * o); }
   g.computeVertexNormals(); return colorize(ni(g), col); }
 
-/** baut das ganze Observatorium (einmal), gibt die Gruppe zurück */
-export function buildObservatory(scene) {
+/** baut das ganze Observatorium als Generator: nach jedem yield darf ein Bild gezeichnet werden (obsStep unten teilt die Zeit ein); am Ende kommt die Gruppe zurück */
+function* obsGen(scene) {
   baseMats();
   // ---------- das Observatorium ----------
   // Gebaut im „Baumaß“ und mit SC = 2,5 vergrößert: außen 24 m Durchmesser, gut 24 m hoch, Innenraum knapp 10 m breit und über 20 m hoch.
   // Große Teile (Stufen, Wand, Gebälk, Gesims) sind ganze, gemeißelte Ringe; die Kuppel trägt erhabene Platten; innen Säulen, Fenster, Treppe, Mechanik.
   const FL = 1.3;   // Fußboden innen
   const mkTex = (w, h, draw, bg = '#808080') => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, w, h); draw(g, w, h); const t = new T.CanvasTexture(cv); t.wrapS = T.RepeatWrapping; t.anisotropy = 4; return t; };
+  yield 8;
   const carve = (g, pts, w, closed) => { g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round';
     for (const [col, dy] of [['#b8b8b8', w * 0.45], ['#2c2c2c', 0]]) { g.strokeStyle = col; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y + dy) : g.moveTo(x, y + dy)); if (closed) g.closePath(); g.stroke(); } };
+  yield 11;
   const circ = (cx, cy, r, n = 24) => Array.from({ length: n + 1 }, (_, i) => [cx + Math.cos(i / n * 6.283) * r, cy + Math.sin(i / n * 6.283) * r]);
+  yield 13;
   const runeGlyphs = (g, x0, x1, y0, y1, w, stroke) => { let s = Math.round(x0 * 7 + y0) + 3; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     for (let x = x0; x < x1 - 30; x += 58) { if (r() < 0.08) { stroke([[x + 4, (y0 + y1) / 2], [x + 18, y0 + 10], [x + 32, (y0 + y1) / 2], [x + 18, y1 - 10]], w, true); continue; }
       const n = 2 + Math.floor(r() * 3), pts = []; for (let k = 0; k < n; k++) pts.push([x + r() * 36, y0 + 6 + r() * (y1 - y0 - 12)]);
       stroke([[x + 6 + r() * 24, y0 + 4], [x + 6 + r() * 24, y1 - 4]], w); stroke(pts, w * 0.85); } };
+  yield 18;
   const runeTex = mkTex(2048, 128, (g) => { carve(g, [[0, 14], [2048, 14]], 3); carve(g, [[0, 114], [2048, 114]], 3); runeGlyphs(g, 30, 2048, 24, 104, 6, (p, w, c) => carve(g, p, w, c));
     for (let k = 0; k < 60; k++) { g.fillStyle = 'rgba(40,40,40,' + (0.15 + Math.random() * 0.3) + ')'; g.beginPath(); g.arc(Math.random() * 2048, Math.random() * 128, 3 + Math.random() * 12, 0, 6.3); g.fill(); } });
+  yield 21;
   const meanderTex = mkTex(1024, 64, (g) => { for (let x = 0; x < 1024; x += 64) carve(g, [[x, 50], [x, 14], [x + 40, 14], [x + 40, 38], [x + 18, 38], [x + 18, 26]], 5); });
   // Relieftafeln (4 Szenen nebeneinander, je 512 × 768): Wellen, Sonne, Fische, Gestalten, Sterne, Teleskop
+  yield 24;
   const reliefTex = mkTex(2048, 768, (g) => { let s = 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     for (let p = 0; p < 4; p++) { const x0 = p * 512 + 40, x1 = x0 + 432, y0 = 60, y1 = 708; carve(g, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], 10, true); carve(g, [[x0 + 18, y0 + 18], [x1 - 18, y0 + 18], [x1 - 18, y1 - 18], [x0 + 18, y1 - 18]], 4, true);
       const wave = (y) => { const pts = []; for (let x = x0 + 30; x <= x1 - 30; x += 8) pts.push([x, y + Math.sin(x * 0.06) * 12]); carve(g, pts, 5); };
@@ -125,14 +133,17 @@ export function buildObservatory(scene) {
       for (let k = 0; k < 16; k++) { const x = x0 + 34 + r() * 360, y = 90 + r() * 70; carve(g, [[x - 6, y], [x + 6, y]], 3); carve(g, [[x, y - 6], [x, y + 6]], 3); } }
     for (let k = 0; k < 110; k++) { g.fillStyle = 'rgba(40,40,40,' + (0.1 + r() * 0.3) + ')'; g.beginPath(); g.arc(r() * 2048, r() * 768, 4 + r() * 22, 0, 6.3); g.fill(); } });
   // leuchtende Runen innen: weiß auf schwarz (nur die Maske)
+  yield 36;
   const glowTex = mkTex(2048, 128, (g) => { const st = (pts, w, closed) => { g.strokeStyle = '#fff'; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); if (closed) g.closePath(); g.stroke(); };
     runeGlyphs(g, 20, 2048, 22, 106, 5, st); }, '#000');
   // Globus: Meer und erfundene Kontinente auf altem Papier, Gradnetz
+  yield 40;
   const mapTex = mkTex(1024, 512, (g, w, h) => { g.fillStyle = '#2d6170'; g.fillRect(0, 0, w, h); let s = 21; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     for (let c = 0; c < 7; c++) { const cx = r() * w, cy = 90 + r() * (h - 180); for (let k = 0; k < 40; k++) { g.fillStyle = k % 9 ? '#c8b07a' : '#a8905c'; g.beginPath(); g.ellipse(cx + (r() - 0.5) * 220, cy + (r() - 0.5) * 120, 18 + r() * 40, 14 + r() * 30, r() * 3, 0, 6.3); g.fill(); } }
     g.strokeStyle = 'rgba(240,225,180,0.45)'; g.lineWidth = 2; for (let x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 32; y < h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
     for (let k = 0; k < 400; k++) { g.fillStyle = 'rgba(30,30,20,' + r() * 0.15 + ')'; g.fillRect(r() * w, r() * h, 3, 3); } }, '#2d6170');
   // Pergament: Sternkarte mit Kreisen, Linien und Schrift
+  yield 46;
   const paperTex = mkTex(512, 512, (g, w, h) => { let s = 33; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const grd = g.createRadialGradient(256, 256, 60, 256, 256, 360); grd.addColorStop(0, '#d9c79c'); grd.addColorStop(1, '#9c8452'); g.fillStyle = grd; g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(70,45,20,0.8)'; g.lineWidth = 2; for (const rr0 of [80, 150, 200]) { g.beginPath(); g.arc(256, 256, rr0, 0, 6.3); g.stroke(); }
@@ -193,6 +204,7 @@ export function buildObservatory(scene) {
   }
 
   // ---------- Werkzeuge ----------
+  yield 107;
   const GEO = {}; const geoList = (k) => (GEO[k] || (GEO[k] = []));
   function put(kind, g, tint = 1, ao = null) {
     g = ni(g); const n = g.attributes.position.count, a = new Float32Array(n * 3), P = g.attributes.position;
@@ -200,13 +212,15 @@ export function buildObservatory(scene) {
     g.setAttribute('color', new T.BufferAttribute(a, 3)); if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * 2), 2)); if (!g.attributes.normal) g.computeVertexNormals();
     geoList(kind).push(g); return g;
   }
+  yield 115;
   const jit = (g, s, amt = 0.025) => { const P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setXYZ(i, P.getX(i) + (h2(i, 1.7 + s) - 0.5) * amt, P.getY(i) + (h2(i, 3.1 + s) - 0.5) * amt * 0.8, P.getZ(i) + (h2(i, 5.3 + s) - 0.5) * amt); g.computeVertexNormals(); return g; };
   function smoothJ(a, b, x) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   // Ring aus einem Stück (Profil um die Achse gezogen), mit Ausbrüchen an den Außenkanten und feiner Unebenheit; Normalen aus dem Profil
   function ringPiece(profile, o = {}) {
     const a0 = o.a0 ?? 0, a1 = o.a1 ?? 6.2832, full = o.a1 === undefined, N = o.n ?? 160, rOut = Math.max(...profile.map((q) => q[0])), yTop = Math.max(...profile.map((q) => q[1])), rIn = Math.min(...profile.map((q) => q[0]));
     seed = o.seed ?? 1; const dents = []; for (let i = 0; i < (o.dents ?? 8); i++) dents.push([rr(a0, a1), rr(0.04, 0.22), rr(0.4, 1)]);
-    const dent = (a) => { let d = 0; for (const [c, w, s] of dents) { let x = Math.abs(a - c); x = Math.min(x, 6.2832 - x); d = Math.max(d, s * (1 - smoothJ(0, w, x)) * (0.7 + 0.3 * n2(a * 40, c))); } return d; };
+    const dc = new Map(), dent = (a) => { let v = dc.get(a); if (v === undefined) { v = dent0(a); dc.set(a, v); } return v; };   // je Winkel nur einmal ausrechnen
+    const dent0 = (a) => { let d = 0; for (const [c, w, s] of dents) { let x = Math.abs(a - c); x = Math.min(x, 6.2832 - x); d = Math.max(d, s * (1 - smoothJ(0, w, x)) * (0.7 + 0.3 * n2(a * 40, c))); } return d; };
     const depth = o.depth ?? 0.15, drop = o.drop ?? 0.08, rough = o.rough ?? 0.007;
     const pt = (q, a) => { let [r, y] = q; const d = dent(a), wOut = smoothJ(rIn + (rOut - rIn) * 0.55, rOut, r), wTop = smoothJ(yTop - 0.35, yTop, y);
       r -= depth * d * wOut * (0.6 + 0.4 * wTop); y -= drop * d * wTop * wOut;
@@ -221,10 +235,15 @@ export function buildObservatory(scene) {
       for (const t of tri) { const vs = t.map((k) => pt(profile[k], aa)); if (flip) vs.reverse(); vs.forEach((v) => push(v, nc)); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(NN, 3)); return g;
   }
+  yield 138;
   const rubbleList = []; const rubble = (x, z, s, y) => rubbleList.push([x, z, s, y]);
+  // lange Listen in Teile zu je höchstens ~60 000 Ecken aufteilen: jedes Teil wird ein eigenes Modell (im Spiel wird es einzeln gebaut und zur Grafikkarte geschickt)
+  yield 141;
+  const splitList = (list, max = 60000) => { const out = []; let cur = [], n = 0; for (const g of list) { const c = g.attributes.position.count; if (n + c > max && cur.length) { out.push(cur); cur = []; n = 0; } cur.push(g); n += c; } if (cur.length) out.push(cur); return out; };
   // Holzteil: Länge entlang x; aL merkt sich den Ort im Teil, damit die Maserung mitwandert
   function wbox(len, h, d) { const g = ni(new T.BoxGeometry(len, h, d, Math.max(1, Math.round(len * 6)), 1, 1)); g.setAttribute('aL', new T.BufferAttribute(g.attributes.position.array.slice(), 3)); return g; }
   function wcyl(r, len, seg = 10) { const g = ni(new T.CylinderGeometry(r, r, len, seg, 1)); g.rotateZ(Math.PI / 2); g.setAttribute('aL', new T.BufferAttribute(g.attributes.position.array.slice(), 3)); return g; }
+  yield 146;
   const place = (g, x, y, z, ry = 0, rx = 0, rz = 0) => { if (rz) g.rotateZ(rz); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); g.translate(x, y, z); return g; };
   // Zahnrad als echte Scheibe mit Zähnen, Nabe und Speichenlöchern (in der x-y-Ebene, Dicke entlang z)
   function gearGeo(r, teeth, th, holes = 4) {
@@ -245,27 +264,39 @@ export function buildObservatory(scene) {
       if (i % 2) g.applyMatrix4(new T.Matrix4().makeRotationAxis(dir, Math.PI / 2)); g.translate(p.x, p.y, p.z); put(kind, g, 0.85); }
   }
   // Bauteil an einer Stelle der Wand ausrichten: x = tangential, y = oben, z = nach außen
+  yield 167;
   const atWall = (g, a, r, y) => { const t = new T.Vector3(-Math.sin(a), 0, Math.cos(a)), up = new T.Vector3(0, 1, 0), out = new T.Vector3(Math.cos(a), 0, Math.sin(a)); g.applyMatrix4(new T.Matrix4().makeBasis(t, up, out)); g.translate(out.x * r, y, out.z * r); return g; };
 
   // ---------- 1) Unterbau: Ringe aus einem Stück, oben große Bodenplatten ohne Spalt ----------
+  yield 171;
   put(0, ringPiece([[3.9, -0.6], [4.8, -0.6], [4.8, -0.02], [4.72, 0.05], [3.9, 0.05]], { seed: 11, dents: 16, depth: 0.45, drop: 0.2, n: 180 }), 0.9);
+  yield 173;
   put(0, ringPiece([[3.2, -0.05], [4.15, -0.05], [4.15, 0.52], [4.07, 0.6], [3.2, 0.6]], { seed: 12, dents: 11, depth: 0.3, drop: 0.14 }), 0.95);
+  yield 175;
   put(0, (() => { const g = new T.CylinderGeometry(3.86, 3.86, 0.72, 64); g.translate(0, 0.94, 0); return g; })(), 0.6);
+  yield 177;
   { seed = 13; const n = 9, off = 0.2;
     for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832 + off, a1 = (i + 1) / n * 6.2832 + off, dy = rr(-0.025, 0.02);
       put(0, ringPiece([[2.3, 0.6], [3.9, 0.6], [3.9, 1.24 + dy], [3.84, 1.3 + dy], [2.3, 1.3 + dy]], { a0, a1, n: 18, seed: 300 + i, dents: i % 3 === 0 ? 2 : 1, depth: 0.25, drop: 0.08, rough: 0.012 }), 0.9 + 0.12 * R()); } }
+  yield 181;
   put(11, (() => { const g = new T.CylinderGeometry(2.32, 2.32, 0.1, 64); g.translate(0, FL - 0.05, 0); return g; })(), 0.95);   // Fliesenboden innen
 
   // ---------- 2) Cellawand: Ring mit Sockel, Tür im Westen, sechs Rundbogenfenster, Relieftafeln außen, leuchtende Runen innen ----------
+  yield 185;
   const NC = 14, CR = 3.15, SLOT = 6.2832 / NC, slotA = (k) => (k + 0.5) * SLOT + 0.11;
+  yield 187;
   const DOOR = slotA(6), DW = 0.19, WINS = [8, 10, 12, 0, 2, 4], WH = 0.16, SILL = 2.3, WTOP = 3.75, DTOP = 4.25, WI = 1.95, WO = 2.36;
+  yield 189;
   const openings = [[DOOR - DW, DOOR + DW, 'door'], ...WINS.map((k) => [slotA(k) - WH, slotA(k) + WH, 'win'])].sort((p, q) => ((p[0] + 6.2832) % 6.2832) - ((q[0] + 6.2832) % 6.2832));
+  yield 191;
   const wallProf = (y0, y1, base) => base ? [[WI, y0], [2.48, y0], [2.48, y0 + 0.16], [WO, y0 + 0.28], [WO, y1], [WI, y1]] : [[WI, y0], [WO, y0], [WO, y1], [WI, y1]];
+  yield 193;
   const wallAO = (y) => 0.66 + 0.32 * Math.min(1, (y - FL) / 3.7);
+  yield 195;
   { const norm = (a) => ((a % 6.2832) + 6.2832) % 6.2832; const ops = openings.map(([a, b, t]) => [norm(a), norm(a) + (b - a), t]).sort((p, q) => p[0] - q[0]);
-    for (let i = 0; i < ops.length; i++) { const [, e] = ops[i], [s2] = ops[(i + 1) % ops.length], a0 = e, a1 = i + 1 < ops.length ? s2 : s2 + 6.2832;
+    for (let i = 0; i < ops.length; i++) { yield 197; const [, e] = ops[i], [s2] = ops[(i + 1) % ops.length], a0 = e, a1 = i + 1 < ops.length ? s2 : s2 + 6.2832;
       put(0, ringPiece(wallProf(FL, 5.03, true), { a0, a1, n: Math.max(8, Math.round((a1 - a0) * 50)), seed: 40 + i, dents: 1, depth: 0.06, drop: 0, rough: 0.01 }), 0.95, wallAO); }
-    for (const [a, b, t] of ops) {
+    for (const [a, b, t] of ops) { yield 199;
       if (t === 'win') { put(0, ringPiece(wallProf(FL, SILL, true), { a0: a, a1: b, n: 12, seed: 60 + a, dents: 1, depth: 0.08, drop: 0.03 }), 0.93, wallAO);
         put(0, ringPiece(wallProf(WTOP + 0.4, 5.03, false), { a0: a, a1: b, n: 12, seed: 70 + a, dents: 0 }), 0.95, wallAO);
         const ac = (a + b) / 2, w = Math.sin(WH) * 2.15;
@@ -316,28 +347,42 @@ export function buildObservatory(scene) {
     const ab = new T.CylinderGeometry(0.42 * k, 0.4 * k, 0.09, 4, 1); ab.rotateY(Math.PI / 4 - a); ab.translate(ox, 5.04, oz); if (o.cracked) { ab.translate(Math.cos(a) * 0.04, -0.01, Math.sin(a) * 0.04); rubble(cx * 1.3, cz * 1.3, 0.2); } put(0, jit(ab, sid + 50, 0.02), 0.95);
     if (o.broken && R > 2) { rubble(cx * 1.27, cz * 1.27, 0.2); rubble(cx * 1.33 + 0.3, cz * 1.3, 0.14); }
   }
-  for (let i = 0; i < NC; i++) column(i / NC * 6.2832 + 0.11, CR, 1, { broken: i === 4, cracked: i === 10, lean: i === 10 ? 0.02 : 0 });
-  for (const k of [7, 9, 11, 13, 1, 3, 5]) column(slotA(k), 1.7, 0.7, { broken: k === 11 });
+  yield 250;
+  for (let i = 0; i < NC; i++) { column(i / NC * 6.2832 + 0.11, CR, 1, { broken: i === 4, cracked: i === 10, lean: i === 10 ? 0.02 : 0 }); yield 251; }
+  yield 252;
+  for (const k of [7, 9, 11, 13, 1, 3, 5]) { column(slotA(k), 1.7, 0.7, { broken: k === 11 }); yield 253; }
 
   // ---------- 4) Gebälk: Architrav, Fries mit Runen, Gesims mit Ausbrüchen, Ring unter der Kuppel ----------
+  yield 256;
   put(0, ringPiece([[2.2, 5.06], [3.45, 5.06], [3.45, 5.3], [3.53, 5.33], [3.53, 5.58], [2.2, 5.58]], { seed: 31, dents: 12, depth: 0.16, drop: 0.08, n: 180 }), 0.92);
+  yield 258;
   put(0, ringPiece([[2.3, 5.58], [3.42, 5.58], [3.42, 6.12], [2.3, 6.12]], { seed: 32, dents: 4, depth: 0.04, drop: 0.0 }), 0.9);
+  yield 260;
   { const g = new T.CylinderGeometry(3.445, 3.445, 0.5, 128, 1, true); g.translate(0, 5.86, 0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 3); put(4, g, 1.0); }
+  yield 262;
   put(0, ringPiece([[2.4, 6.12], [3.5, 6.12], [3.6, 6.17], [3.62, 6.22], [3.92, 6.29], [3.95, 6.36], [3.9, 6.42], [2.4, 6.42]], { seed: 34, dents: 18, depth: 0.42, drop: 0.16, n: 200 }), 0.95);
+  yield 264;
   put(0, ringPiece([[2.6, 6.42], [3.6, 6.42], [3.6, 6.5], [3.5, 6.56], [2.6, 6.56]], { seed: 35, dents: 9, depth: 0.2, drop: 0.07 }), 0.9);
 
   // ---------- 5) Kuppel: Bronzering mit Mäander, Schale, erhabene Platten (unten Bronze, oben Stein), Rippen, Bänder, Schienen am Schlitz ----------
+  yield 268;
   const DC = OBS.domeY, DR = OBS.domeR, SLW = 0.92;
+  yield 270;
   const inSlit = (x, y, z) => Math.abs(x) < SLW && z > -0.35;   // relativ zum Kuppelmittelpunkt; der Schlitz läuft gerade über den Scheitel
+  yield 272;
   { const g = new T.CylinderGeometry(3.2, 3.25, 0.2, 128, 1, true); g.translate(0, 6.62, 0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 6); put(5, g, 1.0); }
+  yield 274;
   put(2, ringPiece([[2.95, 6.52], [3.14, 6.52], [3.14, 6.74], [2.95, 6.74]], { seed: 36, dents: 0, n: 96 }), 0.9);   // Eisenring (offen, keine Platte)
   function cutSlit(g, r0) { g = ni(g); const P = g.attributes.position, keep = [];
     for (let i = 0; i < P.count; i += 3) { let cx = 0, cy = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += P.getX(i + k); cy += P.getY(i + k); cz += P.getZ(i + k); } if (!inSlit(cx / 3, cy / 3 - r0, cz / 3)) for (let k = 0; k < 3; k++) keep.push(P.getX(i + k), P.getY(i + k), P.getZ(i + k)); }
     const o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(keep, 3)); o.computeVertexNormals(); return o; }
+  yield 279;
   { const g = new T.SphereGeometry(DR, 96, 32, 0, 6.2832, 0, Math.PI / 2); g.translate(0, DC, 0); put(0, cutSlit(g, DC), 0.42); }   // Schale (dunkel: sie ist in den Fugen zu sehen)
+  yield 281;
   const dp = (phi, el, r = DR) => new T.Vector3(Math.cos(phi) * Math.cos(el) * r, DC + Math.sin(el) * r, Math.sin(phi) * Math.cos(el) * r);
+  yield 283;
   { seed = 77; const ROWS = [[0.02, 0.3, 26, 'b'], [0.3, 0.58, 24, 'b'], [0.58, 0.86, 20, 'm'], [0.86, 1.12, 16, 's'], [1.12, 1.36, 11, 's'], [1.36, 1.54, 6, 's']];
-    for (const [e0, e1, n, kind] of ROWS) for (let j = 0; j < n; j++) {
+    for (const [e0, e1, n, kind] of ROWS) for (let j = 0; j < n; j++) { if (j % 6 === 5) yield 285;
       const p0 = j / n * 6.2832 + e0 * 0.9, p1 = (j + 1) / n * 6.2832 + e0 * 0.9, rr0 = DR + 0.07 + (R() - 0.5) * 0.025;
       const g = new T.SphereGeometry(rr0, 6, 3, p0 + 0.012, p1 - p0 - 0.024, Math.PI / 2 - e1 + 0.012, e1 - e0 - 0.024); g.rotateY(Math.PI); g.translate(0, DC, 0);
       const c = cutSlit(g, DC); if (!c.attributes.position.count) continue;
@@ -347,34 +392,53 @@ export function buildObservatory(scene) {
   function bar(pts, w, h, kind, tint, inward = false) {   // Leiste mit rechteckigem Querschnitt entlang einer Punktfolge
     for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; if (!a || !b) continue; const len = a.distanceTo(b), mid = a.clone().add(b).multiplyScalar(0.5), out = mid.clone().sub(new T.Vector3(0, DC, 0)).normalize().multiplyScalar(inward ? -1 : 1);
       const g = new T.BoxGeometry(w, h, len + 0.015); g.applyMatrix4(new T.Matrix4().lookAt(a, b, out)); g.translate(mid.x + out.x * h * 0.45, mid.y + out.y * h * 0.45, mid.z + out.z * h * 0.45); put(kind, g, tint); } }
+  yield 295;
   const okPt = (v) => (inSlit(v.x, v.y - DC, v.z) ? null : v);
+  yield 297;
   for (let j = 0; j < 12; j++) { const phi = j / 12 * 6.2832 + 0.26, pts = []; for (let k = 0; k <= 16; k++) pts.push(okPt(dp(phi, k / 16 * 1.42, DR + 0.08))); bar(pts, 0.15, 0.1, 2, 0.95);
     for (let k = 1; k < 16; k += 2) { const v = okPt(dp(phi, k / 16 * 1.42, DR + 0.2)); if (v) { const s = new T.SphereGeometry(0.035, 5, 4); s.translate(v.x, v.y, v.z); put(2, s, 0.8); } } }
+  yield 300;
   for (const el of [0.3, 0.58, 0.86]) { const pts = []; for (let k = 0; k <= 96; k++) pts.push(okPt(dp(k / 96 * 6.2832, el, DR + 0.08))); bar(pts, 0.1, 0.07, 2, 0.9); }
+  yield 302;
   for (const s of [-1, 1]) { const x = s * (SLW + 0.05), rho = Math.sqrt(DR * DR - x * x), pts = [];
     for (let k = 0; k <= 24; k++) { const u = k / 24 * 1.8; pts.push(new T.Vector3(x, DC + Math.sin(u) * (rho + 0.06), Math.cos(u) * (rho + 0.06))); } bar(pts, 0.22, 0.22, 2, 0.85);
     if (s > 0) for (let k = 1; k < 44; k++) { const u = k / 44 * 1.75, v = new T.Vector3(x - 0.14, DC + Math.sin(u) * (rho + 0.24), Math.cos(u) * (rho + 0.24)); const t = new T.BoxGeometry(0.07, 0.07, 0.07); t.translate(v.x, v.y, v.z); put(2, t, 0.75); } }
+  yield 306;
   { const g = new T.CylinderGeometry(0.33, 0.42, 0.22, 16); g.translate(0, DC + DR + 0.04, -0.75); put(1, g, 0.8); }
   // innen: sechs Eisenbögen unter der Kuppel mit Nieten, darunter ein Zahnkranz mit Zähnen nach innen
+  yield 309;
   for (let j = 0; j < 6; j++) { const phi = j / 6 * 6.2832 + 0.52, pts = []; for (let k = 0; k <= 18; k++) pts.push(okPt(dp(phi, k / 18 * 1.38, DR - 0.03))); bar(pts, 0.2, 0.22, 2, 0.8, true);
     for (let k = 1; k < 18; k += 2) { const v = okPt(dp(phi, k / 18 * 1.38, DR - 0.27)); if (v) { const s = new T.SphereGeometry(0.035, 5, 4); s.translate(v.x, v.y, v.z); put(2, s, 0.75); } } }
+  yield 312;
   put(2, ringPiece([[2.62, 6.74], [2.95, 6.74], [2.95, 6.92], [2.62, 6.92]], { seed: 37, dents: 0, n: 96 }), 0.8);
+  yield 314;
   for (let k = 0; k < 120; k++) { const a = k / 120 * 6.2832, t = new T.BoxGeometry(0.1, 0.16, 0.09); t.rotateY(-a); t.translate(Math.cos(a) * 2.57, 6.83, Math.sin(a) * 2.57); put(2, t, 0.75); }
 
   // ---------- 6) Teleskop: Rohr mit Flanschen, Schrauben, Schellen; Zahnrad am Schlitz; Lager auf zwei Eisenträgern; Ketten; Okular mit leuchtender Linse ----------
+  yield 318;
   const TILT = 0.62, TLEN = 10, PIV = new T.Vector3(0, DC + 0.55, 0.9), tdir = new T.Vector3(0, Math.cos(TILT), Math.sin(TILT));
+  yield 320;
   OBS.tube = { piv: PIV.clone().multiplyScalar(SC).add(B0), dir: tdir.clone(), len: TLEN * SC };
+  yield 322;
   const along = (g, a0) => { g.rotateX(TILT); g.translate(PIV.x + tdir.x * a0, PIV.y + tdir.y * a0, PIV.z + tdir.z * a0); return g; };
+  yield 324;
   const tseg = (r0, r1, a0, a1, kind, tint, rs = 32) => { const g = new T.CylinderGeometry(r1, r0, a1 - a0, rs, Math.max(1, Math.round((a1 - a0) * 2))); g.translate(0, (a1 - a0) / 2, 0); put(kind, jit(along(g, a0), a0 * 7, 0.008), tint); };
+  yield 326;
   tseg(0.62, 0.6, -2.4, -0.6, 1, 0.85); tseg(0.56, 0.52, -0.6, 3.5, 1, 1.0); tseg(0.5, 0.47, 3.5, 6.8, 1, 1.0); tseg(0.45, 0.43, 6.8, TLEN, 1, 1.0);
+  yield 328;
   tseg(0.5, 0.5, TLEN - 0.1, TLEN + 0.45, 2, 0.9); tseg(0.36, 0.36, TLEN + 0.45, TLEN + 0.5, 3, 1.0);
+  yield 330;
   for (const [a, r] of [[-2.4, 0.7], [-0.6, 0.68], [1.0, 0.62], [3.5, 0.6], [5.1, 0.56], [6.8, 0.54], [8.4, 0.51], [TLEN - 0.15, 0.55]]) {
     tseg(r, r, a - 0.09, a + 0.09, 2, 0.95, 40); tseg(r - 0.05, r - 0.05, a + 0.09, a + 0.13, 2, 0.8, 40);
     for (let k = 0; k < 16; k++) { const an = k / 16 * 6.283, g = new T.CylinderGeometry(0.026, 0.026, 0.26, 6); g.translate(Math.cos(an) * (r - 0.05), 0, Math.sin(an) * (r - 0.05)); put(2, along(g, a), 0.75); } }
+  yield 334;
   for (const a of [2.0, 4.4, 7.6]) { tseg(0.56, 0.56, a, a + 0.28, 2, 0.85, 28); const g = new T.BoxGeometry(0.16, 0.28, 0.3); g.translate(0.58, 0.14, 0); put(2, along(g, a), 0.8); }
+  yield 336;
   { const g = gearGeo(0.9, 34, 0.16, 5); g.rotateX(-Math.PI / 2); put(2, along(g, 2.4), 0.85); tseg(0.6, 0.6, 2.27, 2.53, 1, 0.8, 32); }   // großes Zahnrad, wo das Rohr den Schlitz verlässt
+  yield 338;
   { const g = gearGeo(0.35, 14, 0.12, 3); g.rotateY(Math.PI / 2); g.translate(0.95, 0, 0); put(2, along(g, 2.4 - 0.9 - 0.3), 0.8); }   // Ritzel daneben
   // Lager: Achse quer, zwei Lagerböcke auf zwei Trägern, die von der Wand kommen (das Rohr hängt frei dazwischen)
+  yield 341;
   { const ax = new T.CylinderGeometry(0.16, 0.16, 2.3, 16); ax.rotateZ(Math.PI / 2); ax.translate(PIV.x, PIV.y, PIV.z); put(2, ax, 0.8);
     { const g = gearGeo(1.1, 40, 0.16, 6); g.rotateY(Math.PI / 2); g.translate(PIV.x + 0.78, PIV.y, PIV.z); put(2, g, 0.9); }
     for (const s of [-1, 1]) { const b = new T.BoxGeometry(0.24, 0.75, 0.55); b.translate(PIV.x + s * 1.05, PIV.y - 0.36, PIV.z); put(2, jit(b, s, 0.01), 0.75);
@@ -382,23 +446,31 @@ export function buildObservatory(scene) {
       for (let k = 0; k < 6; k++) { const r = new T.SphereGeometry(0.03, 5, 4); r.translate(s * (1.1 + k * 0.28), PIV.y - 0.72, PIV.z + 0.17); put(2, r, 0.7); }
       chain(dp(s > 0 ? 0 : Math.PI, 1.1, DR - 0.3), new T.Vector3(s * 0.62, PIV.y - 1.0, PIV.z - 0.9), 0.07, 0.25); } }
   // Okular am unteren Ende: Messingringe, Fokussierknopf, leuchtende Linse
+  yield 349;
   { const a = -2.4; tseg(0.4, 0.62, a - 0.35, a, 1, 0.9); tseg(0.16, 0.2, a - 0.75, a - 0.35, 1, 1.0, 20); for (const d of [0.45, 0.6]) tseg(0.22, 0.22, a - d - 0.03, a - d + 0.03, 1, 1.1, 20);
     const lens = new T.CircleGeometry(0.15, 20); lens.rotateX(Math.PI / 2); put(13, along(lens, a - 0.76), 1.0);
     const kn = new T.CylinderGeometry(0.08, 0.08, 0.14, 12); kn.rotateZ(Math.PI / 2); kn.translate(0.28, 0, 0); put(2, along(kn, a - 0.5), 0.8); }
+  yield 353;
   chain(dp(Math.PI / 2 + 1.2, 1.05, DR - 0.3), new T.Vector3(0.3, PIV.y + tdir.y * 1.5, PIV.z + tdir.z * 1.5), 0.06, 0.15);
 
   // ---------- 7) Innenraum: Fliesen, gebrochene Platten, Sand, Treppe zur Plattform am Okular, Möbel und Geräte ----------
   // Plätze der Möbel (Mitte, Radius) und der Wendeltreppe: lose Fliesen, Seegras und Moos innen bleiben davon weg, damit nichts ineinander steckt
+  yield 358;
   const FURN = [[1.0, 0.31, 0.5], [0.49, 1.095, 0.42], [-0.736, 1.011, 0.4], [1.169, -0.771, 0.36], [-1.071, -1.121, 0.3], [-0.975, -0.609, 0.18], [-0.59, 0.54, 0.18], [0.15, 0.75, 0.28]];
+  yield 360;
   const freeIn = (x, z) => Math.hypot(x, z + 0.8) > 0.86 && FURN.every(([fx, fz, fr]) => Math.hypot(x - fx, z - fz) > fr + 0.05);
+  yield 362;
   { seed = 707;
     for (let i = 0; i < 9; i++) { const a = R() * 6.28, d = rr(0.3, 1.7), s = rr(0.22, 0.38); if (!freeIn(Math.cos(a) * d, Math.sin(a) * d)) continue; const g = new T.BoxGeometry(s, 0.06, s * rr(0.7, 1.1)); place(g, Math.cos(a) * d, FL + 0.03, Math.sin(a) * d, R() * 3, rr(-0.18, 0.18), rr(-0.18, 0.18)); put(0, jit(g, i, 0.015), 0.8); }   // lose, gekippte Fliesen
     for (let i = 0; i < 14; i++) { const a = R() * 6.28, d = rr(1.3, 1.85); if (!freeIn(Math.cos(a) * d, Math.sin(a) * d)) continue; const g = new T.SphereGeometry(rr(0.18, 0.4), 10, 6, 0, 6.283, 0, Math.PI / 2); g.scale(1.6, rr(0.12, 0.25), 1); g.rotateY(R() * 3); g.translate(Math.cos(a) * d, FL, Math.sin(a) * d); put(11, g, 1.0); } }   // Sandwehen an der Wand
   // Podest am Okular: eine Steinsäule mit Kragsteinen trägt eine runde Platte, auf der man sicher steht und hineinschaut.
   // Die Treppe hinauf ist längst eingestürzt: unten steht noch ein Stumpf aus sechs massiven Stufen, ihre oberen Stufen liegen zerbrochen am Boden.
   // (Der Taucher erreicht das Podest mit dem Luftventil.)
+  yield 369;
   const ST = new T.Vector3(0, 0, -0.8), PY = 3.9;   // Okular-Linse liegt bei (0; 4,68; −0,94): wer auf dem Podest steht, hat sie direkt vor dem Auge
+  yield 371;
   const RST = { n: 6, a0: -1.83, a1: -0.96, r0: 0.64, r1: 0.95, h: 0.144 };   // Treppenstumpf: Stufen, Winkel (unten → oben), Radien, Stufenhöhe
+  yield 373;
   { seed = 520;
     { const g = new T.LatheGeometry([[0, FL], [0.42, FL], [0.42, FL + 0.1], [0.34, FL + 0.18], [0.3, FL + 0.3], [0.27, PY - 0.55], [0.3, PY - 0.45], [0.27, PY - 0.4], [0, PY - 0.4]].map(([r, y]) => new T.Vector2(r, y)), 24); g.translate(ST.x, 0, ST.z); put(0, jit(g, 3, 0.012), 0.85); }   // Säule mit Fuß und Ring
     { const g = new T.LatheGeometry([[0, PY - 0.42], [0.3, PY - 0.42], [0.5, PY - 0.2], [0.6, PY - 0.14], [0, PY - 0.14]].map(([r, y]) => new T.Vector2(r, y)), 32); g.translate(ST.x, 0, ST.z); put(0, jit(g, 5, 0.012), 0.82); }   // Kragkegel unter der Platte
@@ -410,7 +482,7 @@ export function buildObservatory(scene) {
     { const fa = RST.a1, top = FL + RST.h * RST.n; for (let k = 0; k < 5; k++) { const g = new T.DodecahedronGeometry(rr(0.05, 0.09), 0); g.scale(1.3, 0.7, 1); const r = rr(RST.r0, RST.r1), f = fa + rr(-0.02, 0.06); g.translate(ST.x + Math.cos(f) * r, top + 0.02, ST.z + Math.sin(f) * r); put(0, jit(g, k), 0.75); } }   // Bruchkante: Splitter
     // heruntergefallene Stufen: Keilblöcke, gekippt und halb im Sand
     const okFall = (x, z) => freeIn(x, z) && Math.hypot(x, z) < 1.78 && [7, 9, 11, 13, 1, 3, 5].every((k) => Math.hypot(x - Math.cos(slotA(k)) * 1.7, z - Math.sin(slotA(k)) * 1.7) > 0.45) && !(z > -0.25 && z < 0.55 && x < 0.2);
-    let fell = 0; for (let t = 0; t < 200 && fell < 7; t++) { const a = rr(-2.6, 1.0), d = rr(0.95, 1.45), x = ST.x + Math.cos(a) * d, z = ST.z + Math.sin(a) * d; if (!okFall(x, z)) continue;
+    let fell = 0; for (let t = 0; t < 200 && fell < 7; t++) { if (t % 10 === 9) yield 385; const a = rr(-2.6, 1.0), d = rr(0.95, 1.45), x = ST.x + Math.cos(a) * d, z = ST.z + Math.sin(a) * d; if (!okFall(x, z)) continue;
       const blk = ringPiece([[RST.r0, 0], [RST.r1, 0], [RST.r1, 0.13], [RST.r0, 0.13]], { a0: 0, a1: 0.14, n: 2, seed: 640 + fell, dents: 2, depth: 0.2, drop: 0.06, rough: 0.012 });
       blk.translate(-(RST.r0 + RST.r1) / 2, 0, 0); blk.rotateZ(rr(-0.35, 0.35)); blk.rotateX(rr(-0.3, 0.3)); blk.rotateY(R() * 6.28); blk.translate(x, FL - 0.02, z); put(0, blk, 0.78); fell++; }
     for (let k = 0; k < 10; k++) { const a = rr(-2.6, 1.0), d = rr(0.9, 1.5), x = ST.x + Math.cos(a) * d, z = ST.z + Math.sin(a) * d; if (!okFall(x, z)) continue; const g = new T.DodecahedronGeometry(rr(0.04, 0.1), 0); g.scale(rr(1, 1.6), 0.6, 1); g.rotateY(R() * 6); g.translate(x, FL + 0.02, z); put(0, jit(g, k + 20), 0.75); } }
@@ -461,36 +533,53 @@ export function buildObservatory(scene) {
   function amphora(x, z, lie, ry) { const g = new T.LatheGeometry([[0, 0], [0.04, 0], [0.11, 0.12], [0.13, 0.25], [0.09, 0.38], [0.05, 0.42], [0.06, 0.46], [0, 0.46]].map(([r, y]) => new T.Vector2(r, y)), 16);
     if (lie) { g.rotateZ(Math.PI / 2); g.translate(0.23, 0.12, 0); } g.rotateY(ry); g.translate(x, FL, z); put(12, g, 0.85); }
   // Möbel: alle im Ring zwischen Wendeltreppe und Innensäulen, der Weg von der Tür zur Treppe bleibt frei (Plätze nachgerechnet, nichts steckt ineinander)
+  yield 436;
   const atA = (a, r) => [Math.cos(a) * r, Math.sin(a) * r], tanY = (a) => -(a + Math.PI / 2);   // Ort auf dem Ring; Drehung, damit die Längsseite tangential liegt
+  yield 438;
   { const [x, z] = atA(0.3, 1.05); desk(x, z, tanY(0.3) + Math.PI); }   // Tisch unter dem Fenster, Vorderseite zur Raummitte
+  yield 440;
   { const [x, z] = atA(1.15, 1.2); shelf(x, z, tanY(1.15) + Math.PI); }
+  yield 442;
   { const [x, z] = atA(2.2, 1.25); chest(x, z, tanY(2.2) + Math.PI); }
+  yield 444;
   globe(1.169, -0.771, 0.3); armillary(-1.071, -1.121);
+  yield 446;
   amphora(-0.975, -0.609, false, 0); amphora(-0.59, 0.54, false, 0.7);
+  yield 448;
   { const g = gearGeo(0.26, 12, 0.06, 3); g.rotateX(-Math.PI / 2 + 0.06); g.translate(0.15, FL + 0.04, 0.75); put(2, g, 0.8); }   // Zahnrad am Boden
+  yield 450;
   chain(new T.Vector3(-1.35, FL + 0.03, -0.15), new T.Vector3(-1.2, FL + 0.03, -0.4), 0.05, -0.0);
+  yield 452;
   for (const [x, z, a] of [[0.55, 0.32, 0.4], [0.7, 0.1, 1.6], [0.95, -0.35, 0.9], [-0.3, 0.55, 2.2]]) { const s2 = new T.CylinderGeometry(0.03, 0.03, 0.26, 10); s2.rotateZ(Math.PI / 2); s2.rotateY(a); s2.translate(x, FL + 0.03, z); put('paper', s2, 0.9); }   // Schriftrollen am Boden
 
   // ---------- 8) Trümmer außen ----------
+  yield 456;
   seed = 303; for (let i = 0; i < 55; i++) { const a = R() * 6.283, d = rr(4.25, 5.0); rubble(Math.cos(a) * d, Math.sin(a) * d, rr(0.08, 0.32)); }
+  yield 458;
   for (const [x, z, s, y] of rubbleList) { const rd = Math.hypot(x, z), yy = y ?? (rd < 2 ? FL : rd < 3.85 ? 1.3 : rd < 4.15 ? 0.6 : 0.05); const g = new T.DodecahedronGeometry(s, 0); g.scale(rr(1, 1.8), rr(0.5, 0.9), rr(0.8, 1.4)); g.rotateY(R() * 6); g.translate(x, yy + s * 0.25, z); put(0, jit(g, x * 10), 0.8 + 0.2 * R()); }
+  yield 460;
   { const g = new T.CylinderGeometry(0.26, 0.27, 0.9, 20); g.rotateZ(Math.PI / 2 - 0.1); g.rotateY(0.7); g.translate(4.5, 0.25, 1.8); put(0, g, 0.85); }
+  yield 462;
   { const g = ringPiece([[3.3, 0], [3.9, 0], [3.9, 0.25], [3.3, 0.3]], { a0: 2.5, a1: 2.85, n: 6, seed: 9, dents: 2, depth: 0.2, drop: 0.05 }); g.rotateZ(0.12); g.translate(-0.6, 0.0, 1.4); put(0, g, 0.8); }
 
   // alles in eine Gruppe, die mit SC vergrößert wird
+  yield 466;
   const OBSG = new T.Group(); OBSG.position.copy(B0); OBSG.scale.setScalar(SC); scene.add(OBSG);
+  yield 468;
   const archMats = { 0: archMat(0), 1: archMat(1), 2: archMat(2), 3: archMat(3), 4: archMat(4, runeTex), 5: archMat(4, meanderTex), 7: archMat(4, reliefTex), 8: archMat(8, glowTex), 9: archMat(9), 10: archMat(10, mapTex), paper: archMat(10, paperTex), 11: archMat(11), 12: archMat(12), 13: archMat(13) };
-  for (const k in GEO) if (GEO[k].length) OBSG.add(new T.Mesh(merge(GEO[k]), archMats[k]));
+  yield 470;
+  for (const k in GEO) for (const part of splitList(GEO[k])) { OBSG.add(new T.Mesh(merge(part), archMats[k])); yield 471; }
 
   // ---------- Pflanzen-Bausteine ----------
   // Alles hat Volumen: Halme sind in der Mitte geknickt (V-Querschnitt), Ranken sind Röhren mit Knoten, Tangblätter flache Röhren mit runden Kanten,
   // Moos sind weiche Polster. Farbe pro Ecke: am Fuß dunkel, zur Spitze heller und etwas gelblicher; uv = (Ausschlag beim Schwingen, Ort entlang der Pflanze).
+  yield 476;
   const PLANT = (() => {
     const geo = (Pp, Cc, Uv, I) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(Pp, 3)); g.setAttribute('color', new T.Float32BufferAttribute(Cc, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(Uv, 2)); g.setIndex(I); g.computeVertexNormals(); return ni(g); };
     const tone = (c, t, k0, k1, warm) => { const k = k0 + (k1 - k0) * t; return [c[0] * k + warm * t * t, c[1] * k + warm * 0.8 * t * t, c[2] * k]; };
     // Polster: weiches Ellipsoid mit Beulen (Beulen hängen nur vom Ort ab, damit keine Risse entstehen), unten dunkler
     function blob(x, y, z, sx, sy, sz, ry, c) {
-      const g = ni(new T.IcosahedronGeometry(1, 2)), P = g.attributes.position, N = new Float32Array(P.count * 3), C = new Float32Array(P.count * 3), cr = Math.cos(ry), sr = Math.sin(ry);
+      const g = ni(new T.IcosahedronGeometry(1, Math.max(sx, sz) > 0.14 ? 2 : 1)), P = g.attributes.position, N = new Float32Array(P.count * 3), C = new Float32Array(P.count * 3), cr = Math.cos(ry), sr = Math.sin(ry);
       for (let i = 0; i < P.count; i++) { let px = P.getX(i), py = P.getY(i), pz = P.getZ(i); const b = 1 + 0.28 * (n2(px * 2.3 + py * 1.7 + x * 3, pz * 2.3 - py * 1.1 + z * 3) - 0.5);
         px *= b; py *= b; pz *= b; const nx = px / sx, ny = py / sy, nz = pz / sz, nl = Math.hypot(nx, ny, nz) || 1; px *= sx; py *= sy; pz *= sz;
         P.setXYZ(i, x + px * cr + pz * sr, y + py, z - px * sr + pz * cr); N.set([(nx * cr + nz * sr) / nl, ny / nl, (-nx * sr + nz * cr) / nl], i * 3); C.set(tone(c, Math.min(1, Math.max(0, (py / sy + 1) / 2)), 0.5, 1.12, 0.03), i * 3); }
@@ -544,26 +633,29 @@ export function buildObservatory(scene) {
   })();
 
   // ---------- 9) Bewuchs: Moospolster und Büsche auf allen Absätzen, hängende Büschel an den Kanten; innen kurzes Seegras; Korallen und Muscheln ----------
+  yield 536;
   { const P = [], col = (r, g, b) => [r, g, b]; seed = 404;
     const moss = (x, y, z, s, c) => P.push(PLANT.blob(x, y, z, s * rr(1, 1.6), s * rr(0.3, 0.5), s * rr(1, 1.5), R() * 6, c));
     const bushC = () => col(0.15 + 0.06 * R(), 0.29 + 0.08 * R(), 0.11);
     const ledge = (rMin, rMax, y, n, sz, ok) => { for (let i = 0; i < n; i++) { const a = R() * 6.283, d = rr(rMin, rMax), x = Math.cos(a) * d, z = Math.sin(a) * d, cl = n2(x * 0.8, z * 0.8);
       if (cl < 0.42 || (ok && !ok(x, z))) continue; moss(x, y, z, rr(sz * 0.4, sz), col(0.14 + 0.06 * R(), 0.25 + 0.08 * R(), 0.11)); if (R() < 0.4) P.push(PLANT.bush(x, y, z, sz * rr(1.1, 1.8), bushC(), 10 + Math.floor(R() * 8))); } };
-    ledge(4.15, 5.15, 0.06, 620, 0.14); ledge(3.9, 4.15, 0.6, 300, 0.11); ledge(2.5, 3.9, 1.31, 420, 0.09); ledge(3.6, 3.95, 6.43, 260, 0.08); ledge(3.1, 3.55, 6.57, 140, 0.07);
-    ledge(1.2, 1.9, FL + 0.02, 240, 0.08, freeIn);   // innen an der Wand
+    // Absätze außen und innen an der Wand; jede Reihe in zwölf Teilen (gleiche Zufallsfolge wie in einem Stück, im Spiel kann dazwischen ein Bild gezeichnet werden)
+    for (const [a, b, y, n, sz, ok] of [[4.15, 5.15, 0.06, 620, 0.14], [3.9, 4.15, 0.6, 300, 0.11], [2.5, 3.9, 1.31, 420, 0.09], [3.6, 3.95, 6.43, 260, 0.08], [3.1, 3.55, 6.57, 140, 0.07], [1.2, 1.9, FL + 0.02, 240, 0.08, freeIn]])
+      for (let q = 0; q < 12; q++) { ledge(a, b, y, Math.round(n * (q + 1) / 12) - Math.round(n * q / 12), sz, ok); yield 544; }
     // hängende Büschel: vom Gesims (lang), über die Kanten der Stufen (kurz), unter dem Teleskop, innen vom Gesims und von den Bögen
-    for (let i = 0; i < 70; i++) { const a = R() * 6.283; if (n2(Math.cos(a) * 3, Math.sin(a) * 3) < 0.36) continue; P.push(...PLANT.drape(Math.cos(a) * 3.9, 6.4, Math.sin(a) * 3.9, Math.cos(a), Math.sin(a), rr(0.35, 1.7))); }
-    for (let i = 0; i < 34; i++) { const a = R() * 6.283; if (n2(Math.cos(a) * 2.6, Math.sin(a) * 2.6) < 0.4) continue; P.push(...PLANT.drape(Math.cos(a) * 4.12, 0.62, Math.sin(a) * 4.12, Math.cos(a), Math.sin(a), rr(0.2, 0.5), { s: rr(0.07, 0.11) })); }
-    for (let i = 0; i < 30; i++) { const a = R() * 6.283; if (n2(Math.cos(a) * 2.6 + 5, Math.sin(a) * 2.6) < 0.4) continue; P.push(...PLANT.drape(Math.cos(a) * 3.87, 1.32, Math.sin(a) * 3.87, Math.cos(a), Math.sin(a), rr(0.2, 0.6), { s: rr(0.06, 0.1) })); }
-    for (let i = 0; i < 12; i++) { const a = rr(3.2, 5.5), q = PIV.clone().add(tdir.clone().multiplyScalar(a)); P.push(...PLANT.drape(q.x + rr(-0.3, 0.3), q.y - 0.5, q.z, 1, 0, rr(0.25, 0.9), { lip: false, fronds: R() < 0.5 ? 1 : 0 })); }
+    for (let i = 0; i < 70; i++) { const a = R() * 6.283; if (n2(Math.cos(a) * 3, Math.sin(a) * 3) < 0.36) continue; P.push(...PLANT.drape(Math.cos(a) * 3.9, 6.4, Math.sin(a) * 3.9, Math.cos(a), Math.sin(a), rr(0.35, 1.7)));  if (i % 6 === 5) yield 546; }
+    for (let i = 0; i < 34; i++) { const a = R() * 6.283; if (n2(Math.cos(a) * 2.6, Math.sin(a) * 2.6) < 0.4) continue; P.push(...PLANT.drape(Math.cos(a) * 4.12, 0.62, Math.sin(a) * 4.12, Math.cos(a), Math.sin(a), rr(0.2, 0.5), { s: rr(0.07, 0.11) }));  if (i % 8 === 7) yield 547; }
+    for (let i = 0; i < 30; i++) { const a = R() * 6.283; if (n2(Math.cos(a) * 2.6 + 5, Math.sin(a) * 2.6) < 0.4) continue; P.push(...PLANT.drape(Math.cos(a) * 3.87, 1.32, Math.sin(a) * 3.87, Math.cos(a), Math.sin(a), rr(0.2, 0.6), { s: rr(0.06, 0.1) }));  if (i % 8 === 7) yield 548; }
+    for (let i = 0; i < 12; i++) { const a = rr(3.2, 5.5), q = PIV.clone().add(tdir.clone().multiplyScalar(a)); P.push(...PLANT.drape(q.x + rr(-0.3, 0.3), q.y - 0.5, q.z, 1, 0, rr(0.25, 0.9), { lip: false, fronds: R() < 0.5 ? 1 : 0 }));  if (i % 6 === 5) yield 549; }
     const inCols = [7, 9, 11, 13, 1, 3, 5].map(slotA);
-    for (let i = 0; i < 30; i++) { const a = R() * 6.283; if (inCols.some((c) => Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) < 0.22)) continue; P.push(...PLANT.drape(Math.cos(a) * 1.64, 5.2, Math.sin(a) * 1.64, -Math.cos(a), -Math.sin(a), rr(0.2, 1.0), { s: rr(0.05, 0.08), amp: 0.15 })); }   // innen vom Gesims
-    for (let i = 0; i < 16; i++) { const a = R() * 6.283, v = dp(a, rr(0.1, 0.9), DR - 0.25); if (inSlit(v.x, v.y - DC, v.z)) continue; P.push(...PLANT.drape(v.x, v.y, v.z, -Math.cos(a), -Math.sin(a), rr(0.3, 1.2), { lip: false, amp: 0.15 })); }   // innen von den Bögen
-    for (let i = 0; i < 30; i++) { const a = R() * 6.283, d = rr(0.9, 1.85), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!freeIn(x, z)) continue; P.push(PLANT.bush(x, FL, z, rr(0.14, 0.24), bushC(), 14)); }   // kurzes Seegras innen
+    for (let i = 0; i < 30; i++) { const a = R() * 6.283; if (inCols.some((c) => Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) < 0.22)) continue; P.push(...PLANT.drape(Math.cos(a) * 1.64, 5.2, Math.sin(a) * 1.64, -Math.cos(a), -Math.sin(a), rr(0.2, 1.0), { s: rr(0.05, 0.08), amp: 0.15 }));  if (i % 8 === 7) yield 551; }   // innen vom Gesims
+    for (let i = 0; i < 16; i++) { const a = R() * 6.283, v = dp(a, rr(0.1, 0.9), DR - 0.25); if (inSlit(v.x, v.y - DC, v.z)) continue; P.push(...PLANT.drape(v.x, v.y, v.z, -Math.cos(a), -Math.sin(a), rr(0.3, 1.2), { lip: false, amp: 0.15 }));  if (i % 8 === 7) yield 552; }   // innen von den Bögen
+    for (let i = 0; i < 30; i++) { const a = R() * 6.283, d = rr(0.9, 1.85), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!freeIn(x, z)) continue; P.push(PLANT.bush(x, FL, z, rr(0.14, 0.24), bushC(), 14));  if (i % 10 === 9) yield 553; }   // kurzes Seegras innen
     // Moos auf der Kuppel (untere Reihen), auf Kapitellen und Säulenbasen außen
-    for (let i = 0; i < 60; i++) { const a = R() * 6.283, el = rr(0.03, 0.45), v = dp(a, el, DR + 0.1); if (inSlit(v.x, v.y - DC, v.z) || n2(Math.cos(a) * 3 + 9, el * 6) < 0.45) continue; P.push(PLANT.blob(v.x, v.y, v.z, rr(0.06, 0.13), rr(0.03, 0.05), rr(0.06, 0.13), R() * 6, col(0.14, 0.26, 0.1))); }
+    for (let i = 0; i < 60; i++) { const a = R() * 6.283, el = rr(0.03, 0.45), v = dp(a, el, DR + 0.1); if (inSlit(v.x, v.y - DC, v.z) || n2(Math.cos(a) * 3 + 9, el * 6) < 0.45) continue; P.push(PLANT.blob(v.x, v.y, v.z, rr(0.06, 0.13), rr(0.03, 0.05), rr(0.06, 0.13), R() * 6, col(0.14, 0.26, 0.1)));  if (i % 20 === 19) yield 555; }
     for (let i = 0; i < 14; i++) { const a = i / 14 * 6.2832 + 0.11; for (let k = 0; k < 3; k++) { if (R() < 0.35) continue; const aa = a + rr(-0.06, 0.06); moss(Math.cos(aa) * (3.15 + rr(-0.25, 0.25)), 5.09, Math.sin(aa) * (3.15 + rr(-0.25, 0.25)), rr(0.06, 0.12), col(0.15, 0.27, 0.11)); moss(Math.cos(aa) * (3.15 + rr(-0.32, 0.32)), 1.45, Math.sin(aa) * (3.15 + rr(-0.32, 0.32)), rr(0.06, 0.12), col(0.14, 0.26, 0.1)); } }
-    OBSG.add(new T.Mesh(merge(P), vegMat)); }
+    for (const part of splitList(P)) { OBSG.add(new T.Mesh(merge(part), vegMat)); yield 557; } }
+  yield 558;
   { const P = [], PALC = [[0.25, 0.85, 0.8], [0.55, 0.42, 0.95], [1.0, 0.62, 0.42], [0.3, 0.7, 0.95], [0.85, 0.45, 0.8], [0.95, 0.85, 0.4]]; seed = 505;
     const pc = (g, c) => P.push(colorize(ni(g), c));
     const spot = (x, y, z, c, k) => { if (k < 0.35) { for (let j = 0; j < 8; j++) { const g = new T.CylinderGeometry(0.012, 0.025, rr(0.08, 0.22), 5); g.translate(0, 0.06, 0); g.rotateX(rr(-0.5, 0.5)); g.rotateZ(rr(-0.5, 0.5)); g.translate(x + rr(-0.08, 0.08), y, z + rr(-0.08, 0.08)); pc(g, c); } }
@@ -581,30 +673,38 @@ export function buildObservatory(scene) {
   { seed = 909; const S = [], P = [], col = (r, g, b) => [r, g, b];
     const topAt = (lx, lz) => { const y = plateauY(B0.x + lx * SC, B0.z + lz * SC); return y < -1e8 ? null : (y - B0.y) / SC; };
     const onRock = (lx, lz) => rockSDF(B0.x + lx * SC, OBSV.top - 0.8, B0.z + lz * SC) < 0;
-    const EDGE = []; for (let k = 0; k < 90; k++) { const a = k / 90 * 6.2832; let e = 4.7; for (let d = 4.7; d < 7.4; d += 0.08) { if (!onRock(Math.cos(a) * d, Math.sin(a) * d)) break; e = d; } EDGE.push(e); }
+    const EDGE = []; for (let k = 0; k < 90; k++) { const a = k / 90 * 6.2832; let e = 4.7; for (let d = 4.7; d < 7.4; d += 0.08) { if (!onRock(Math.cos(a) * d, Math.sin(a) * d)) break; e = d; } EDGE.push(e); if (k % 8 === 7) yield 9001; }
     const edgeAt = (a) => EDGE[Math.round((((a % 6.2832) + 6.2832) % 6.2832) / 6.2832 * 90) % 90];
     const spot = (bias) => { const a = R() * 6.2832, e = edgeAt(a); if (e < 4.95) return null; const d = 4.78 + (e - 4.85) * Math.pow(R(), bias); const x = Math.cos(a) * d, z = Math.sin(a) * d, y = topAt(x, z); return y === null ? null : [x, y, z, a, d, e]; };
     const stone = (g, tint) => { const n = ni(g); colorize(n, [tint, tint, tint]); S.push(n); };
     const mossP = (x, y, z, s, c) => P.push(PLANT.blob(x, y, z, s * rr(1, 1.7), s * rr(0.3, 0.5), s * rr(1, 1.5), R() * 6, c));
     // Fuge Unterbau / Fels: dichtes Moos und kleine Brocken rundum
     for (let i = 0; i < 260; i++) { const a = R() * 6.2832, d = rr(4.7, 4.98), x = Math.cos(a) * d, z = Math.sin(a) * d, y = topAt(x, z); if (y === null) continue;
-      if (R() < 0.75) mossP(x, y, z, rr(0.06, 0.16), col(0.13 + 0.06 * R(), 0.24 + 0.08 * R(), 0.1)); else { const g = new T.DodecahedronGeometry(rr(0.05, 0.14), 0); g.scale(rr(1, 1.6), rr(0.5, 0.8), 1); g.rotateY(R() * 6); g.translate(x, y + 0.02, z); stone(jit(g, i), 0.75 + 0.15 * R()); } }
+      if (R() < 0.75) mossP(x, y, z, rr(0.06, 0.16), col(0.13 + 0.06 * R(), 0.24 + 0.08 * R(), 0.1)); else { const g = new T.DodecahedronGeometry(rr(0.05, 0.14), 0); g.scale(rr(1, 1.6), rr(0.5, 0.8), 1); g.rotateY(R() * 6); g.translate(x, y + 0.02, z); stone(jit(g, i), 0.75 + 0.15 * R()); } if (i % 40 === 39) yield 9002; }
     // Trümmer vom Bau auf dem Absatz, nahe am Bau dichter
-    for (let i = 0; i < 90; i++) { const p = spot(1.7); if (!p) continue; const [x, y, z] = p, s = rr(0.06, 0.32) * (R() < 0.15 ? 1.6 : 1); const g = new T.DodecahedronGeometry(s, 0); g.scale(rr(1, 1.8), rr(0.45, 0.85), rr(0.8, 1.4)); g.rotateY(R() * 6); g.translate(x, y + s * 0.15, z); stone(jit(g, x * 10), 0.72 + 0.2 * R()); }
+    for (let i = 0; i < 90; i++) { const p = spot(1.7); if (!p) continue; const [x, y, z] = p, s = rr(0.06, 0.32) * (R() < 0.15 ? 1.6 : 1); const g = new T.DodecahedronGeometry(s, 0); g.scale(rr(1, 1.8), rr(0.45, 0.85), rr(0.8, 1.4)); g.rotateY(R() * 6); g.translate(x, y + s * 0.15, z); stone(jit(g, x * 10), 0.72 + 0.2 * R()); if (i % 30 === 29) yield 9003; }
     // gestürzte Säulentrommeln (nur wo Platz ist)
     for (let i = 0, n = 0; i < 40 && n < 4; i++) { const p = spot(1.2); if (!p || p[5] - p[4] < 0.75) continue; const [x, y, z, a] = p, len = rr(0.4, 0.75), g = new T.CylinderGeometry(0.26, 0.27, len, 20); g.rotateZ(Math.PI / 2); g.rotateY(-a + rr(-0.6, 0.6) + Math.PI / 2); g.rotateX(rr(-0.08, 0.08)); g.translate(x, y + 0.2, z); stone(jit(g, i + 70, 0.02), 0.82); n++; }
     // Bewuchs auf dem Absatz: Moospolster, kurze Büsche, ein paar Riesentange
-    for (let i = 0; i < 200; i++) { const p = spot(1.3); if (!p) continue; mossP(p[0], p[1], p[2], rr(0.07, 0.2), col(0.13 + 0.07 * R(), 0.24 + 0.1 * R(), 0.1)); }
-    for (let i = 0; i < 130; i++) { const p = spot(1.0); if (!p) continue; P.push(PLANT.bush(p[0], p[1], p[2], rr(0.16, 0.3), col(0.15 + 0.06 * R(), 0.29 + 0.08 * R(), 0.11), 12 + Math.floor(R() * 8))); }
+    for (let i = 0; i < 200; i++) { const p = spot(1.3); if (!p) continue; mossP(p[0], p[1], p[2], rr(0.07, 0.2), col(0.13 + 0.07 * R(), 0.24 + 0.1 * R(), 0.1)); if (i % 40 === 39) yield 9004; }
+    for (let i = 0; i < 130; i++) { const p = spot(1.0); if (!p) continue; P.push(PLANT.bush(p[0], p[1], p[2], rr(0.16, 0.3), col(0.15 + 0.06 * R(), 0.29 + 0.08 * R(), 0.11), 12 + Math.floor(R() * 8))); if (i % 20 === 19) yield 9005; }
     { const K = [], at = []; for (let i = 0; i < 60 && at.length < 3; i++) { const p = spot(0.8); if (!p || p[4] < 5.3 || p[5] - p[4] < 0.25 || at.some(([x, z]) => Math.hypot(x - p[0], z - p[2]) < 2.4)) continue; at.push([p[0], p[2]]);
         K.push(B0.x + p[0] * SC, B0.y + p[1] * SC - 0.3, B0.z + p[2] * SC, rr(6, 11), R() * 6.3, R() * 6.3, R() < 0.3 ? rr(0.6, 1) : rr(0, 0.25)); }
       const km = atlKelpMesh(K, B0.x, B0.z); if (km) { km.geometry.boundingSphere = new T.Sphere(B0.clone(), 40); scene.add(km); } }
-    // dicke Büschel über die Felskante; jeder Punkt wird aus dem Fels geschoben, so liegen sie an der Wand an
-    const outOfRock = (p, ox, oz) => { for (let k = 0; k < 30 && rockSDF(B0.x + p.x * SC, B0.y + p.y * SC, B0.z + p.z * SC) < 0.12; k++) { p.x += ox * 0.05; p.z += oz * 0.05; } };
+    // dicke Büschel über die Felskante; jeder Punkt wird aus dem Fels geschoben, so liegen sie an der Wand an.
+    // Die Felswand wird dafür nicht für jeden Punkt neu abgetastet: je Richtung (wie EDGE, 90 Stück) und Tiefe (alle 0,2 Baumaß) wird einmal
+    // gesucht, wie weit außen der Fels aufhört (Halbierungssuche), und für die Punkte dazwischen nur nachgeschlagen
+    const WALL = new Map(), WD = 0.2;
+    const wallR = (k, lv) => { const key = k * 100 + lv; let r = WALL.get(key); if (r !== undefined) return r;
+      const a = k / 90 * 6.2832, ca = Math.cos(a), sa = Math.sin(a), wy = B0.y - lv * WD * SC, inR = (d) => rockSDF(B0.x + ca * d * SC, wy, B0.z + sa * d * SC) < 0.12;
+      let lo = 4.5, hi = EDGE[k] + 3; if (!inR(lo)) r = lo; else if (inR(hi)) r = hi; else { for (let q = 0; q < 9; q++) { const m = (lo + hi) / 2; if (inR(m)) lo = m; else hi = m; } r = hi; }
+      WALL.set(key, r); return r; };
+    const outOfRock = (p) => { const d = Math.hypot(p.x, p.z) || 1, k = Math.round((((Math.atan2(p.z, p.x) % 6.2832) + 6.2832) % 6.2832) / 6.2832 * 90) % 90, f = Math.max(0, -p.y / WD), l0 = Math.floor(f), t = f - l0;
+      const R2 = wallR(k, l0) * (1 - t) + wallR(k, l0 + 1) * t; if (d < R2) { p.x *= R2 / d; p.z *= R2 / d; } };
     for (let i = 0; i < 80; i++) { const a = R() * 6.2832, e = edgeAt(a), ca = Math.cos(a), sa = Math.sin(a), y = topAt(ca * (e - 0.05), sa * (e - 0.05)); if (y === null || n2(ca * 2.5, sa * 2.5) < 0.33) continue;
-      P.push(...PLANT.drape(ca * e, y, sa * e, ca, sa, rr(0.6, 2.8), { s: rr(0.08, 0.14), strands: 2 + Math.floor(R() * 3), fronds: 1 + Math.floor(R() * 2), fix: outOfRock })); }
-    if (S.length) OBSG.add(new T.Mesh(merge(S), archMats[0]));
-    if (P.length) OBSG.add(new T.Mesh(merge(P), vegMat)); }
+      P.push(...PLANT.drape(ca * e, y, sa * e, ca, sa, rr(0.6, 2.8), { s: rr(0.08, 0.14), strands: 2 + Math.floor(R() * 3), fronds: 1 + Math.floor(R() * 2), fix: outOfRock })); if (i % 4 === 3) yield 9006; }
+    for (const part of splitList(S)) { OBSG.add(new T.Mesh(merge(part), archMats[0])); yield 9007; }
+    for (const part of splitList(P)) { OBSG.add(new T.Mesh(merge(part), vegMat)); yield 9008; } }
   OBSG.userData.rays = [];
 
   // Lichtstrahlen im Inneren: durch den Schlitz schräg nach unten
@@ -740,9 +840,35 @@ export function obsSDF(x, y, z) {
 }
 /** Wellenmitte an der Oberfläche: wo das Rohr durchstößt */
 export const TUBE_HIT = (() => { const pv = { x: B0.x + PIV.x * SC, y: B0.y + PIV.y * SC, z: B0.z + PIV.z * SC }, s = -pv.y / TD.y; return new T.Vector2(pv.x, pv.z + TD.z * s); })();
-/** Bau einschalten (einmal) */
-let group = null;
-export function obsEnsure(scene) { if (group) return group; group = buildObservatory(scene); active = true; return group; }
+// ---------- Bau in Etappen ----------
+// Der Bau läuft als Generator (obsGen): in jedem Bild rechnet obsStep nur so lange weiter, wie es darf (wenige Millisekunden).
+// Alles landet zuerst in einer unsichtbaren Hülle. Ist der Bau fertig, werden die Modelle eins nach dem anderen in ein winziges Bild
+// gezeichnet: dabei übersetzt der Browser die Shader und schickt die Ecken zur Grafikkarte. Erst danach gibt obsStep die Hülle zurück,
+// und world.js blendet sie ein; der erste Anblick kostet dann kaum noch etwas.
+let group = null, holder = null, gen = null, warm = null, wRT = null;
+const wScene = new T.Scene(), wCam = new T.PerspectiveCamera(50, 1, 0.5, 5000);
+function warmOne(R, m) {
+  if (!wRT) { wRT = new T.WebGLRenderTarget(4, 4, { depthBuffer: true, stencilBuffer: true }); wCam.position.set(B0.x, B0.y + 40, B0.z + 120); wCam.lookAt(B0); wCam.updateMatrixWorld(); }
+  const p = m.parent, vis = m.visible, fc = m.frustumCulled; wScene.add(m); m.visible = true; m.frustumCulled = false;
+  const prev = R.getRenderTarget(); R.setRenderTarget(wRT); R.render(wScene, wCam); R.setRenderTarget(prev);
+  if (p) p.add(m); m.visible = vis; m.frustumCulled = fc;
+}
+/** baut weiter, höchstens ms Millisekunden lang (Infinity: alles auf einmal); gibt die fertige Gruppe zurück, sonst null */
+export function obsStep(scene, ms) {
+  if (group) return group;
+  const t0 = performance.now(), more = () => performance.now() - t0 < ms;
+  if (!holder) { holder = new T.Group(); holder.visible = false; holder.userData.rays = []; scene.add(holder); gen = obsGen(holder); }
+  if (gen) { do { const ts = performance.now(), r = gen.next(); if (typeof window !== 'undefined' && window.__obsdbg) window.__obsdbg.push(['g', r.value, performance.now() - ts]); if (r.done) { gen = null; active = true; warm = []; holder.traverse((o) => { if (o.isMesh) warm.push(o); }); break; } } while (more()); }
+  if (warm) {
+    const R = typeof window !== 'undefined' && window.__sub ? window.__sub.renderer : null;
+    if (!R || ms === Infinity) warm.length = 0;   // beim Springen (Start, Teleport) wird nichts vorgewärmt: das erste Bild lädt dann alles
+    while (warm.length && more()) { const ts = performance.now(), m = warm.pop(); warmOne(R, m); if (window.__obsdbg) window.__obsdbg.push(['w', m.geometry.attributes.position.count, performance.now() - ts]); }
+    if (!warm.length) { warm = null; group = holder; }
+  }
+  return group;
+}
+/** Bau sofort komplett (für Tests) */
+export function obsEnsure(scene) { return obsStep(scene, Infinity); }
 export const obsActive = () => active;
 /** nur für Tests: Begehung ohne Grafik einschalten */
 export const obsTestOn = () => { active = true; };
