@@ -150,6 +150,11 @@ export function createAudio() {
     // 7 = Die Kittiwake: D-mixolydisch, warm und ein wenig wehmütig, wie ein altes Seemannslied ohne Worte; ruhige Wiegeschritte, eine Glocke ganz oben, viel Raum
     { ch: [[38, [57, 62, 66, 69, 72]], [36, [55, 60, 64, 67, 72]], [43, [55, 59, 62, 67, 71]], [38, [54, 57, 62, 66, 69]], [33, [57, 61, 64, 69, 72]], [36, [55, 60, 64, 67, 69]]], L: 10, pad: 1100, padV: 0.0055, bass: 0.055, n: 7, gap: 1.25, skip: 0.28, type: 'sine', oct: 12, rel: 3.2, vol: 0.021, send: 1.9,
       bell: { n: 2, skip: 0.45, vol: 0.01 } },
+    // 8 = Ton und Salz (bei den Tonscherben): D mit kleiner Sekunde und großer Terz, alt und ein wenig fremd; kurze gezupfte Töne, gleichmäßig wie Ruderschläge
+    { ch: [[38, [62, 63, 66, 69, 74]], [36, [60, 63, 67, 70, 72]], [39, [58, 63, 67, 70, 75]], [38, [57, 62, 66, 69, 74]], [34, [58, 62, 65, 70, 74]], [38, [62, 66, 69, 72, 75]]], L: 9, pad: 800, padV: 0.005, bass: 0.055, n: 9, gap: 0.72, skip: 0.3, type: 'triangle', oct: 0, rel: 1.2, vol: 0.022, send: 1.4 },
+    // 9 = Leuchtfeuer: E-lydisch, hell und weit, lange schwebende Töne, die gleiten, und ab und zu eine Glocke ganz oben
+    { ch: [[40, [64, 68, 71, 75, 78]], [42, [66, 69, 73, 76, 78]], [37, [61, 64, 68, 71, 76]], [44, [63, 68, 71, 75, 80]], [40, [64, 66, 71, 75, 76]], [42, [61, 66, 70, 73, 78]]], L: 12, pad: 1300, padV: 0.0045, bass: 0.04, n: 5, gap: 1.6, skip: 0.3, type: 'sine', oct: 12, rel: 4, vol: 0.02, send: 2.2,
+      glide: 0.2, bell: { n: 3, skip: 0.5, vol: 0.011 } },
   ];
   let trk = 0;
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);

@@ -15,6 +15,7 @@ import { borderStep } from './border.js';
 import { PM } from './perfmon.js';
 import { obsStep, obsActive, OBS_SPHERES, obsSDF, TUBE_HIT } from './obs.js';
 import { OBSV } from './atlantis.js';
+import { findPois } from './finds.js';
 
 export const CS = 64, NQ = 40, STEP = CS / NQ, SITE = 320, LOAD = 188, DROP = 236;
 export const PAL = { cyan: [0.25, 0.9, 1.0], blue: [0.3, 0.56, 1.0], violet: [0.62, 0.42, 1.0], lilac: [0.86, 0.52, 0.96], turq: [0.2, 1.0, 0.8], peach: [1.0, 0.56, 0.4], orange: [1.0, 0.42, 0.14] };
@@ -156,6 +157,7 @@ const STATIC = [{ x: GROTTO.x + 5, y: -48, z: GROTTO.z + 3, kind: 'grove', short
 /** alles, was ein Ping im Umkreis finden kann */
 export function poisNear(x, z, range) {
   const out = []; for (const s of STATIC) if (Math.hypot(s.x - x, s.z - z) < range) out.push(s);
+  for (const s of findPois()) if (Math.hypot(s.x - x, s.z - z) < range) out.push(s);   // kleine Fundorte (Scherben, Wrack, Kiste, Ananas)
   const c0 = Math.floor((x - range) / SITE), c1 = Math.floor((x + range) / SITE), d0 = Math.floor((z - range) / SITE), d1 = Math.floor((z + range) / SITE);
   for (let a = c0; a <= c1; a++) for (let b = d0; b <= d1; b++) { const s = siteAt(a, b); if (s && Math.hypot(s.x - x, s.z - z) < range) out.push(s); }
   return out;
@@ -392,7 +394,7 @@ export function createWorld(scene, life) {
     }
     ch.stage = 4; W.built++;
   }
-  const nearBase = [], dyn = [], dynAt = { x: 1e9, y: 1e9, z: 1e9 }, atlCol = makeAtlCol(rockSDF, rock2D, floorH); W.near = nearBase;
+  const nearBase = [], dyn = [], dynAt = { x: 1e9, y: 1e9, z: 1e9 }, atlCol = makeAtlCol(rockSDF, rock2D, floorH); W.near = nearBase; W.staticSph = [];   // staticSph: feste Kugeln (z. B. das kleine Wrack), kommen zu den Kugeln der Kacheln dazu
   // Felskollision: kleine Kugeln auf festem Raster an der Felsoberfläche (atlcol.js), nur das Vorzeichen des Felsfeldes zählt
   function atlSpheres(x, y, z) { PM.b('Felskugeln (Atlantis)'); atlSpheres0(x, y, z); PM.e(); }
   function atlSpheres0(x, y, z) { dynAt.x = x; dynAt.y = y; dynAt.z = z; dyn.length = 0; for (const s of atlCol.around(x, y, z, 15, 10)) dyn.push(s); }
@@ -451,6 +453,7 @@ export function createWorld(scene, life) {
     if (dirty || k !== lastKey) {
       lastKey = k; dirty = false; nearBase.length = 0; W.glows.length = 0; W.tris = 0;
       for (const ch of W.chunks.values()) { W.tris += ch.tris; if (ch.stage < 3) continue; for (const g of ch.glows) W.glows.push(g); if (Math.abs(ch.ix - cx) <= 1 && Math.abs(ch.iz - cz) <= 1) for (const s of ch.spheres) nearBase.push(s); }
+      for (const s of W.staticSph) if (Math.abs(s.x - x) < 150 && Math.abs(s.z - z) < 150) nearBase.push(s);
       for (const g of W.extra) W.glows.push(g);
     }
     return todo.length;
