@@ -3,7 +3,8 @@
 import { T } from './util.js';
 import { uni, COMMON } from './gfx.js';
 import { floorH } from './terrain.js';
-import { atlK, forestK, rockSDF, rock2D, CITY } from './atlantis.js';
+import { atlK, forestK, rockSDF, rock2D, CITY, OBSV } from './atlantis.js';
+import { obsSDF } from './obs.js';
 import { denseK } from './world.js';
 const PI = Math.PI, TAU = PI * 2;
 const cl = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -420,7 +421,8 @@ export function createReefLife(scene) {
   const inBiome = (x, z) => atlK(x, z) > 0.6 && Math.hypot(x - CITY.x, z - CITY.z) > CITY.r * 0.7;
   /** Höhe, in der eine Art hier schwimmt (Bodentiere: direkt auf dem Sand) */
   const wantY = (c, x, z, fl, up) => { if (c.floor && !c.h[1]) return fl; if (up) { const sf = c.surf || [7, 28]; return Math.min(-6, Math.max(fl + (c.minH || c.h[0]), -rr(sf[0], sf[1]))); } return Math.min(-6, fl + rr(c.h[0], c.h[1])); };   // up: oberes Wasser
-  function freeAt(x, y, z, r) { return rockSDF(x, y, z) > r; }
+  // frei von Fels und vom Observatorium (das nur in der Nähe abfragen)
+  function freeAt(x, y, z, r) { return rockSDF(x, y, z) > r && (Math.abs(x - OBSV.x) > 45 || Math.abs(z - OBSV.z) > 45 || obsSDF(x, y, z) > r); }
   /** ein Platz für eine neue Gruppe: Wald oder offenes Riff */
   function place(c, sub, forest, near, up) {
     const look = sub.vh !== undefined ? sub.vh : sub.h || 0;
