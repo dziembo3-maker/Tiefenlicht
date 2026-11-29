@@ -208,7 +208,7 @@ export function createCabin() {
     tube(g, [[x + 0.3, y + 0.08, -1.84], [x + 0.3, y + 0.08, -0.66]], 0.01, 0.01, 6, BRASS, 0, MET); let z = -1.76;
     for (let i = 0; i < n; i++) { const t = rr(0.03, 0.065), h = rr(0.18, 0.28), d = rr(0.15, 0.2), lean = i === 9 ? 0.32 : rr(-0.025, 0.025); book(x + 0.15 + (0.2 - d) / 2, y + 0.018, z + (i === 9 ? 0.05 : 0), h, t, d, sh(BOOKS[Math.floor(R() * BOOKS.length) % BOOKS.length], rr(0.8, 1.1)), lean); z += t + 0.006 + (i === 9 ? 0.1 : 0); }
     if (n) { box(g, [x + 0.16, y + 0.1, z + 0.01], [0.16, 0.16, 0.012], 0, BRASS, 0, 0, MET); box(g, [x + 0.16, y + 0.022, z - 0.03], [0.16, 0.008, 0.08], 0, BRASS, 0, 0, MET); }
-    if (!n) { lathe(g, [x + 0.16, y + 0.018, -1.6], 'y', [[0, 0.05], [0.12, 0.05], [0.14, 0.03], [0.16, 0.035]], 10, [0.3, 0.42, 0.4], 0, MET); lathe(g, [x + 0.16, y + 0.018, -1.42], 'y', [[0, 0.04], [0.08, 0.045], [0.1, 0.035], [0.1, 0]], 10, COPPER, 0, MET); lathe(g, [x + 0.16, y + 0.018, -0.8], 'y', [[0, 0.03], [0.02, 0.045], [0.1, 0.045], [0.12, 0.025], [0.15, 0.02], [0.15, 0]], 10, [0.18, 0.32, 0.26]); }
+    // unteres Fach: bleibt leer für Fundstücke (Gefäß aus Scherben, Karte, Gold, Ananas) und die Walfigur
   }
   // Seekarte an der Wand
   { const y = 1.5, x = -wallX(y, 0.03), rx = x / (RC - 0.03), ry = (y - CY) / (RC - 0.03), P = (a, b) => [x + ry * b - rx * 0.02, y - rx * b - ry * 0.02, -0.28 + a];
@@ -374,7 +374,7 @@ export function createCabin() {
   // Kapitel 2: ein neues Logbuch (dunkelgrüner Einband) liegt auf dem alten; das alte des Kapitäns liegt zugeklappt im unteren Regal
   const book2 = part((q) => { const a = 0.15; box(q, [0, 0.004, 0], [0.25, 0.008, 0.352], a, [0.07, 0.2, 0.18]);
     for (const s of [-1, 1]) grid(q, 6, 2, (i, j) => { const u = i / 6, v = j / 2, lx = -0.112 + v * 0.224, lz = s * (0.005 + u * 0.16), y = 0.012 + Math.sin(u * PI) * 0.012 * (1 - u * 0.3); return [lx * Math.cos(a) + lz * Math.sin(a), y, -lx * Math.sin(a) + lz * Math.cos(a)]; }, [0.93, 0.9, 0.82]); }, [0.9, 0.776, -0.25]);
-  const OLDLOG = [-wallX(1.18, 0.03) + 0.16, 0.998, -1.752];   // ganz hinten links im unteren Fach, vor dem ersten Gefäß
+  const OLDLOG = [-wallX(1.18, 0.03) + 0.16, 0.998, -1.752];   // ganz hinten links im unteren Fach
   const oldLog = part((q) => { box(q, [0, 0.022, 0], [0.235, 0.044, 0.165], 0.05, [0.36, 0.12, 0.08]); box(q, [0.004, 0.022, 0], [0.226, 0.034, 0.156], 0.05, PAPER); box(q, [0, 0.045, 0], [0.235, 0.004, 0.165], 0.05, [0.33, 0.11, 0.07]); }, OLDLOG);
   book2.visible = oldLog.visible = false;
   // Horchgerät: Zeiger auf der Peilscheibe und Handrad drehen mit; ein kleines grünes Lämpchen zuckt bei jedem Klick, den man hört

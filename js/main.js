@@ -1,7 +1,7 @@
 // main.js – Ablauf: Eingabe, Fahrverhalten, Kamera, Sonar, Bildaufbau
 import { T, clamp, damp, wrapPi, smooth, noiseTexture } from './util.js';
 import { U, createBackdrop, createPost } from './gfx.js';
-import { floorH, floorN, cxAt, BOUNDS, deepAt, PLAIN, WHALE, BELL, HOLE, PLAT } from './terrain.js';
+import { floorH, floorN, cxAt, BOUNDS, deepAt, PLAIN, WHALE, BELL, HOLE, PLAT, GROTTO, WRECK } from './terrain.js';
 import { createShaft } from './props.js';
 import { createSnow } from './snow.js';
 import { createWorld, poisNear } from './world.js';
@@ -22,7 +22,7 @@ import { addWhaleFigure } from './whalefig.js';
 import { createDiver } from './diver.js';
 import { createSchools } from './schools.js';
 import { createReefLife } from './reef.js';
-import { FINDS, FD, shardCount, createFinds, addTrophies } from './finds.js';
+import { FINDS, FD, shardCount, createFinds, addTrophies, treasureMap } from './finds.js';
 import { denseK } from './world.js';
 import { createCave, CAVE } from './cave.js';
 import { addVitrine } from './vitrine.js';
@@ -912,10 +912,10 @@ function bookBlocks() {
     if (!LG.length) { const d = mkDiv('logEntry'); d.appendChild(mkDiv('logTitle', t(bookCh === 2 ? 'log2_empty_t' : 'log_empty_t'))); d.appendChild(mkDiv('', t(bookCh === 2 ? 'log2_empty' : 'log_empty'))); B.push({ el: d }); }
     for (const e of LG) {
       const when = (e.min < 1 ? t('now') : t('after', { m: e.min })) + ', ' + e.depth + ' m', d = mkDiv('logEntry'); d.appendChild(mkDiv('logTitle', entryTitle(e) + '  ·  ' + when));
-      const img = e.kind === 'photo' || e.kind === 'diary' ? photoSrc(e.pid) : null;
+      const img = e.kind === 'photo' || e.kind === 'diary' ? photoSrc(e.pid) : e.kind === 'find' && e.id === 'fw' ? treasureMap({ cx: cxAt }, GROTTO, WRECK) : null;   // die Schatzkarte klebt im Logbuch
       if (img) { const im = document.createElement('img'); im.className = 'logPhoto'; im.src = img; im.addEventListener('pointerup', () => { if (!logSwiped) showBig(img); }); d.appendChild(im); }
       if (e.kind === 'diary') { B.push({ el: d }); for (const par of entryText(e).split('\n\n')) B.push({ cls: 'logPar', text: par }); B.push({ el: mkDiv('logEntry') }); }
-      else { if (!img) d.appendChild(mkDiv('', entryText(e))); B.push({ el: d }); }
+      else { if (!img || e.kind === 'find') d.appendChild(mkDiv('', entryText(e))); B.push({ el: d }); }
     }
   }
   return B;

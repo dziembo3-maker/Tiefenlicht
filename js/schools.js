@@ -81,7 +81,14 @@ function buildFish(sp) {
 }
 
 // Wo schwimmt Fisch i gerade? Formation um die Schwarmmitte, dann weicht er dem Boot (oder Taucher) aus.
-const VS = /* glsl */ `attribute vec4 aK; attribute vec4 iF, iG; uniform float uTime, uForm, uBeat, uRad, uFade, uSwirl, uPh; uniform vec3 uC, uDir, uAv;
+const VS = /* glsl */ `attribute vec4 aK; attribute vec4 iF, iG; uniform float uTime, uForm, uBeat, uRad, uFade, uSwirl, uPh, uFront, uStep; uniform vec3 uC, uDir, uAv, uP[12];
+  // Weg, den die Spitze des Schwarms genommen hat (uP[0] = Spitze, dann alle uStep Meter nach hinten). Jeder Fisch sitzt auf diesem Weg so weit
+  // hinten, wie er in der Formation hinter der Spitze ist; so zieht der Schwarm in Kurven hinter der Spitze her statt sich als Ganzes zu drehen.
+  void pathFrame(float z, out vec3 P, out vec3 D, out vec3 R, out vec3 Up) {
+    float s = clamp((uFront - z) / uStep, 0.0, 9.99), fi = floor(s), fr = s - fi; vec3 a = uP[0], b = uP[1], c = uP[2];
+    for (int i = 0; i < 10; i++) { if (float(i) == fi) { a = uP[i]; b = uP[i + 1]; c = uP[i + 2]; } }
+    P = mix(a, b, fr) - uC; D = normalize(mix(a - b, b - c, fr * 0.5) + vec3(0.0, 0.0, 1e-5));
+    R = normalize(cross(vec3(0.0, 1.0, 0.0), D)); Up = cross(D, R); }
   varying vec3 vW, vN, vL; varying vec4 vK; varying float vGl;
   void main(){ vec3 p = position, nr = normal; float t = aK.x, part = aK.y, vv = aK.z, tt = uTime, r0 = iF.w;
     vec3 pos, hd, rgt = normalize(cross(vec3(0.0, 1.0, 0.0), uDir)), upd = cross(uDir, rgt);
@@ -89,20 +96,23 @@ const VS = /* glsl */ `attribute vec4 aK; attribute vec4 iF, iG; uniform float u
     if (uForm < 0.5) {   // Kometen: meist ein langes, welliges Band, das in Fahrtrichtung zieht; selten (uSwirl) ein Wirbel um eine senkrechte Achse
       float z = (iF.z / 6.2832 - 0.5) * 17.0, wl = z * 0.3 + tt * 0.55, wu = z * 0.22 + tt * 0.4 + 1.0;
       vec3 o = vec3((iF.x - 5.9) * 1.1 + sin(wl) * 1.3 + sin(w1) * 0.35, iF.y * 0.8 + sin(wu) * 0.7 + sin(w2) * 0.2, z + sin(w3) * 0.6);
-      vec3 pT = rgt * o.x + upd * o.y + uDir * o.z, hT = normalize(uDir + rgt * (cos(wl) * 0.39 + cos(w1) * 0.12) + upd * cos(wu) * 0.15);
+      vec3 P, D, R, Up; pathFrame(o.z, P, D, R, Up);
+      vec3 pT = P + R * o.x + Up * o.y, hT = normalize(D + R * (cos(wl) * 0.39 + cos(w1) * 0.12) + Up * cos(wu) * 0.15);
       float a = iF.z + tt * (0.34 + 0.1 * iG.w) * (iF.x < 5.8 ? 1.12 : 1.0), r = iF.x + sin(tt * 0.7 + r0 * 6.0) * 0.5, h = iF.y + sin(tt * 0.5 + r0 * 9.0) * 0.35 + sin(a * 2.0 + tt * 0.3) * 0.9;
       vec3 pW = vec3(cos(a) * r, h, sin(a) * r), hW = normalize(vec3(-sin(a), 0.12 * cos(a * 2.0 + tt * 0.3), cos(a)));
       pos = mix(pT, pW, uSwirl); hd = mix(hT, hW, uSwirl); hd = length(hd) < 0.08 ? hT : normalize(hd);
     } else if (uForm < 1.5) {   // Saphir-Plättchen: dichte, atmende Kugel, die vorwärts treibt, alle schauen in Schwimmrichtung; selten dreht sie sich als Wirbel
       float R = (3.3 + 0.45 * sin(tt * 0.6) + 0.25 * sin(tt * 1.3 + r0 * 4.0)) * iF.z, el = iF.x;
       vec3 q0 = vec3(cos(el) * cos(iF.y), sin(el), cos(el) * sin(iF.y)) * R;
-      vec3 pT = rgt * q0.x + upd * q0.y + uDir * q0.z + rgt * sin(w1) * 0.3 + upd * sin(w2) * 0.2 + uDir * sin(w3) * 0.3, hT = normalize(uDir * 1.6 + rgt * cos(w1) * 0.3 + upd * cos(w2) * 0.12);
+      vec3 P, D, R, Up; pathFrame(q0.z + sin(w3) * 0.3, P, D, R, Up);
+      vec3 pT = P + R * (q0.x + sin(w1) * 0.3) + Up * (q0.y + sin(w2) * 0.2), hT = normalize(D * 1.6 + R * cos(w1) * 0.3 + Up * cos(w2) * 0.12);
       float ph = iF.y + tt * 0.5 * (iF.z > 0.9 ? 1.0 : 1.18); vec3 q = vec3(cos(el) * cos(ph), sin(el), cos(el) * sin(ph)) * R, dq = vec3(-sin(ph), 0.0, cos(ph));
       float c = 0.94, s = 0.34; vec3 pW = vec3(q.x, q.y * c - q.z * s, q.y * s + q.z * c), hW = normalize(vec3(dq.x, dq.y * c - dq.z * s, dq.y * s + dq.z * c));
       pos = mix(pT, pW, uSwirl); hd = mix(hT, hW, uSwirl); hd = length(hd) < 0.08 ? hT : normalize(hd);
     } else {   // Trupp: lockere, langgezogene Gruppe, die in Fahrtrichtung zieht; jeder pendelt ein wenig für sich
       vec3 o = iF.xyz + vec3(sin(w1) * 1.1, sin(w2) * 0.5, sin(w3) * 1.4);
-      pos = rgt * o.x + upd * o.y + uDir * o.z; hd = normalize(uDir * 1.6 + rgt * cos(w1) * 0.44 + upd * cos(w2) * 0.16);
+      vec3 P, D, R, Up; pathFrame(o.z, P, D, R, Up);
+      pos = P + R * o.x + Up * o.y; hd = normalize(D * 1.6 + R * cos(w1) * 0.44 + Up * cos(w2) * 0.16);
     }
     vec3 wp = uC + pos; vec3 d = wp - uAv; float L = max(length(d), 0.01), k = max(0.0, 1.0 - L / 8.0);
     wp += d / L * k * k * 7.0; hd = normalize(hd + d / L * k * 2.2);   // dem Boot Platz machen: nah dran stärker
@@ -162,7 +172,7 @@ export function createSchools(scene) {
       iG.set([rr(ty.size[0], ty.size[1]), R() * 6.28, R(), w], i * 4);
     }
     g.setAttribute('iF', new T.InstancedBufferAttribute(iF, 4)); g.setAttribute('iG', new T.InstancedBufferAttribute(iG, 4)); g.instanceCount = ty.n;
-    const u = { uC: { value: new T.Vector3() }, uDir: { value: new T.Vector3(0, 0, 1) }, uAv: { value: new T.Vector3(0, 1e4, 0) }, uForm: { value: ty.form }, uBeat: { value: ty.beat }, uRad: { value: ty.rad }, uFade: { value: 0 }, uSwirl: { value: 0 }, uPh: { value: 0 } };
+    const u = { uC: { value: new T.Vector3() }, uDir: { value: new T.Vector3(0, 0, 1) }, uAv: { value: new T.Vector3(0, 1e4, 0) }, uForm: { value: ty.form }, uBeat: { value: ty.beat }, uRad: { value: ty.rad }, uFade: { value: 0 }, uSwirl: { value: 0 }, uPh: { value: 0 }, uP: { value: Array.from({ length: 12 }, () => new T.Vector3()) }, uFront: { value: ty.form === 1 ? 5.5 : 10 }, uStep: { value: 2.2 } };
     const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: uni(u), side: T.DoubleSide, vertexShader: VS, fragmentShader: FS(ty.sp) })); m.frustumCulled = false; m.visible = false; scene.add(m);
     return { ti, ty, m, u, on: false, x: 0, y: 0, z: 0, yaw: 0, turn: 0, fade: 0, out: false, ph: 0, sw: 0, swT: 0, swNext: 0, swCool: 0 };
   });
@@ -180,7 +190,7 @@ export function createSchools(scene) {
       let blocked = false; for (let i = 1; i < 10 && !blocked; i++) { const q = i / 10; if (floorH(x + (ref.x - x) * q, z + (ref.z - z) * q) > y + (ref.y - y) * q - ty.rad * 0.4) blocked = true; }
       if (blocked && k < 32) continue;   // kein Hang zwischen Schwarm und Spieler
       const side = (R() < 0.5 ? 1 : -1) * rr(near ? 3 : 2, near ? 9 : 10), ux = (ref.x - x) / d, uz = (ref.z - z) / d, px = ref.x - uz * side, pz = ref.z + ux * side;
-      Object.assign(s, { on: true, out: false, x, y, z, yaw: Math.atan2(px - x, pz - z), turn: 0, fade: 0, life: 0, run: d + 10, sw: 0, swT: 0, swNext: R() < 0.45 ? rr(35, 150) : 1e9, swCool: 20 }); s.m.visible = true; return true;
+      Object.assign(s, { on: true, out: false, tr: null, x, y, z, yaw: Math.atan2(px - x, pz - z), turn: 0, fade: 0, life: 0, run: d + 10, sw: 0, swT: 0, swNext: R() < 0.45 ? rr(35, 150) : 1e9, swCool: 20 }); s.m.visible = true; return true;
     }
     return false;
   };
@@ -189,12 +199,22 @@ export function createSchools(scene) {
     const free = types.filter((s) => !s.on); if (!free.length) return false; const s = free[Math.floor(R() * free.length)], ty = s.ty, h = ref.h || 0, fx = Math.sin(h), fz = Math.cos(h), sx = Math.cos(h), sz = -Math.sin(h), side = R() < 0.5 ? 1 : -1, D = 11 + ty.rad * 0.7, W = 42;
     const cx = ref.x + fx * D, cz = ref.z + fz * D, x = cx - sx * W * side, z = cz - sz * W * side, y = wantY(ty, x, z, ref.y);
     if (y - ty.rad * 0.7 < floorH(x, z) + 1 || y > -5 || floorH(cx, cz) > y - ty.rad * 0.7 || atlK(x, z) > 0.1 || atlK(cx, cz) > 0.1) return false;
-    Object.assign(s, { on: true, out: false, x, y, z, yaw: Math.atan2(sx * side, sz * side), turn: 0, fade: 0, life: 0, run: W * 2 + 20, sw: 0, swT: 0, swNext: 1e9, swCool: 60 }); s.m.visible = true; return true;
+    Object.assign(s, { on: true, out: false, tr: null, x, y, z, yaw: Math.atan2(sx * side, sz * side), turn: 0, fade: 0, life: 0, run: W * 2 + 20, sw: 0, swT: 0, swNext: 1e9, swCool: 60 }); s.m.visible = true; return true;
   };
   S.clear = () => { for (const s of types) { s.on = false; s.m.visible = false; } };
   /** Entwicklermenü: alle Kometen- und Saphirschwärme kreisen jetzt eine Weile */
   S.swirl = () => { for (const s of types) if (s.on && s.ty.form < 2) { s.swT = rr(10, 17); s.swCool = 70; s.swNext = 1e9; } };
   S.active = () => types.filter((s) => s.on).length;
+  /** Weg der Schwarmspitze mitschreiben und in gleichen Abständen an die Grafikkarte geben */
+  function trail(s) {
+    const F = s.u.uFront.value, ST = s.u.uStep.value, sy = Math.sin(s.yaw), cy = Math.cos(s.yaw), fx = s.x + sy * F, fz = s.z + cy * F;
+    if (!s.tr) { s.tr = []; for (let k = 1; k <= 14; k++) s.tr.push([fx - sy * k * ST, s.y, fz - cy * k * ST]); }
+    if (Math.hypot(fx - s.tr[0][0], fz - s.tr[0][2]) >= ST * 0.5) { s.tr.unshift([fx, s.y, fz]); if (s.tr.length > 30) s.tr.pop(); }
+    const pts = [[fx, s.y, fz], ...s.tr], out = s.u.uP.value; out[0].set(fx, s.y, fz); let seg = 0, acc = 0;
+    for (let k = 1; k < 12; k++) { const want = k * ST;
+      while (seg < pts.length - 2) { const a = pts[seg], b = pts[seg + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (acc + l >= want) break; acc += l; seg++; }
+      const a = pts[seg], b = pts[seg + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1e-3, q = (want - acc) / l; out[k].set(a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q); }
+  }
   S.update = (dt, ref, avoid) => {
     S.timer -= dt;
     // zwischen 140 und 200 m werden die Schwärme seltener, darunter keine mehr (nur die Saphir-Plättchen bleiben)
@@ -216,6 +236,7 @@ export function createSchools(scene) {
       s.y += (wantY(ty, s.x, s.z, dR < 70 ? ref.y : undefined) - s.y) * Math.min(1, dt * 0.25); s.y = Math.max(s.y, floorH(s.x, s.z) + ty.rad * 0.7 + 1.5);
       const dB = Math.hypot(s.x - ref.x, s.z - ref.z); if (dB > 170 || (s.life > 240 && dB > 110)) s.out = true;
       s.fade = s.out ? Math.max(0, s.fade - dt * 0.5) : Math.min(1, s.fade + dt * 0.5); if (s.out && s.fade <= 0) { s.on = false; s.m.visible = false; continue; }
+      trail(s);
       s.u.uC.value.set(s.x, s.y, s.z); s.u.uDir.value.set(Math.sin(s.yaw), 0, Math.cos(s.yaw)); s.u.uAv.value.set(avoid.x, avoid.y, avoid.z); s.u.uFade.value = 0.3 + 0.7 * s.fade;
     }
   };

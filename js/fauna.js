@@ -203,7 +203,10 @@ export function createFauna(scene) {
         if (dS > 150 || f.life < 0 || (atlK(f.x, f.z) > 0.3 && dS > 50) || (k.si !== 2 && f.y < -205)) { if (f.leader === undefined || f.leader === null) for (const o of k.list) if (o.leader === f) o.leader = null; k.list.splice(i, 1); continue; }
         // Ziel: Anführer folgen, sonst eigenes Ziel
         let tx = f.tx, ty = f.ty, tz = f.tz;
-        if (f.leader && k.list.includes(f.leader)) { const L = f.leader, cy = Math.cos(L.yaw), sy = Math.sin(L.yaw); tx = L.x + f.off[0] * cy + f.off[2] * sy - Math.sin(L.yaw) * 2; ty = L.y + f.off[1]; tz = L.z - f.off[0] * sy + f.off[2] * cy - Math.cos(L.yaw) * 2; }
+        if (f.leader && k.list.includes(f.leader)) { const L = f.leader, cy = Math.cos(L.yaw), sy = Math.sin(L.yaw), rx = f.off[0] * cy + f.off[2] * sy - sy * 2, rz = -f.off[0] * sy + f.off[2] * cy - cy * 2;
+          // der Platz hinter dem Anführer dreht sich nur langsam mit; sonst schwenkt die Gruppe in Kurven wie auf einer Drehscheibe herum
+          if (f.ow === undefined) f.ow = [rx, rz]; const kr = Math.min(1, dt * 0.15); f.ow[0] += (rx - f.ow[0]) * kr; f.ow[1] += (rz - f.ow[1]) * kr;
+          tx = L.x + f.ow[0]; ty = L.y + f.off[1]; tz = L.z + f.ow[1]; }
         else { f.leader = null; f.retarget -= dt; if (f.retarget <= 0 || Math.hypot(tx - f.x, tz - f.z) < 4) { retarget(f, c, sub); tx = f.tx; ty = f.ty; tz = f.tz; } }
         let dx = tx - f.x, dy = ty - f.y, dz = tz - f.z;
         // dem Boot ausweichen, über dem Grund bleiben
