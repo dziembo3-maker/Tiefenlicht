@@ -40,15 +40,16 @@ vec3 obsLight(vec3 base, vec3 N, vec3 wp) {
   amb *= mix(1.0, 0.55, ik); sun *= mix(1.0, sl * 1.25, ik);
   return base * (amb + sun + lights(wp, N)) * 1.3 + base * 0.035 * (1.0 - ik);
 }`;
-const VS = `varying vec3 vW, vN; varying vec3 vC;
+// vO: Lage im Bau (kleine Zahlen). Die Flächennormale aus Ableitungen wird daraus berechnet, aus Weltkoordinaten (x ≈ -740) wäre sie ungenau.
+const VS = `varying vec3 vW, vN; varying vec3 vC; varying vec3 vO;
 attribute vec3 color;
-void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vC = color; gl_Position = projectionMatrix * viewMatrix * w; }`;
+void main(){ vO = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vC = color; gl_Position = projectionMatrix * viewMatrix * w; }`;
 let stoneMat = null, plantMat = null, vegMat = null, rayMat = null;
 function baseMats() {
   if (stoneMat) return;
   stoneMat = new T.ShaderMaterial({ uniforms: uni(UO), vertexShader: VS, extensions: { derivatives: true }, fragmentShader: `precision highp float; ${OCOMMON}
-varying vec3 vW, vN, vC;
-void main(){ vec3 N = normalize(mix(normalize(vN), normalize(cross(dFdx(vW), dFdy(vW))), 0.25));
+varying vec3 vW, vN, vC, vO;
+void main(){ vec3 Nf = normalize(cross(dFdx(vO), dFdy(vO))); if (dot(Nf, vN) < 0.0) Nf = -Nf; vec3 N = normalize(mix(normalize(vN), Nf, 0.25));
   float n = vn(vW.xz * 1.7 + vW.y * 0.9), n2 = vn(vW.xy * 4.0 + vW.z);
   vec3 c = vC * (0.82 + 0.3 * n) * (0.92 + 0.12 * n2);
   gl_FragColor = vec4(fog(obsLight(c, N, vW) + vC * 0.04, vW), 1.0); }` });
@@ -157,10 +158,10 @@ function* obsGen(scene) {
     return new T.ShaderMaterial({ uniforms: uni(Object.assign({}, UO, { uKind: { value: kind }, uTex: { value: tex || runeTex }, uC: { value: B0 }, uS: { value: SC } })),
       vertexShader: VS.replace('void main(){', 'attribute vec3 aL; varying vec3 vL; varying vec2 vUv; void main(){ vUv = uv; vL = aL;'), extensions: { derivatives: true }, side: T.DoubleSide,
       fragmentShader: `precision highp float; ${OCOMMON}
-      uniform float uKind, uS; uniform sampler2D uTex; uniform vec3 uC; varying vec3 vW, vN, vC, vL; varying vec2 vUv;
+      uniform float uKind, uS; uniform sampler2D uTex; uniform vec3 uC; varying vec3 vW, vN, vC, vL, vO; varying vec2 vUv;
       float h21(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 15731.7); }
       void main(){
-        vec3 Nf = normalize(cross(dFdx(vW), dFdy(vW))), N = normalize(vN); if (dot(N, Nf) < 0.0) N = -N; if (dot(N, normalize(cameraPosition - vW)) < 0.0 && dot(Nf, normalize(cameraPosition - vW)) > 0.0) N = Nf; N = normalize(mix(N, Nf, 0.06));
+        vec3 Nf = normalize(cross(dFdx(vO), dFdy(vO))), N = normalize(vN); if (dot(N, Nf) < 0.0) N = -N; if (dot(N, normalize(cameraPosition - vW)) < 0.0 && dot(Nf, normalize(cameraPosition - vW)) > 0.0) N = Nf; N = normalize(mix(N, Nf, 0.06));
         vec3 lp = (vW - uC) / uS, p = lp * 3.0;
         float n = vn(p.xz + p.y * 0.7), n2 = vn(p.xy * 3.1 + p.z * 1.7), n3 = vn(lp.yz * 5.0 + lp.x);
         vec3 stone = vec3(0.80, 0.77, 0.68) * (0.80 + 0.28 * n) * (0.93 + 0.1 * n2);
@@ -273,7 +274,7 @@ function* obsGen(scene) {
   yield 173;
   put(0, ringPiece([[3.2, -0.05], [4.15, -0.05], [4.15, 0.52], [4.07, 0.6], [3.2, 0.6]], { seed: 12, dents: 11, depth: 0.3, drop: 0.14 }), 0.95);
   yield 175;
-  put(0, (() => { const g = new T.CylinderGeometry(3.86, 3.86, 0.72, 64); g.translate(0, 0.94, 0); return g; })(), 0.6);
+  put(0, (() => { const g = new T.CylinderGeometry(3.86, 3.86, 0.62, 64); g.translate(0, 0.89, 0); return g; })(), 0.6);   // Kern: endet 10 cm unter dem Fliesenboden (lag früher genau in dessen Ebene → flimmernde „Tortenstücke“)
   yield 177;
   { seed = 13; const n = 9, off = 0.2;
     for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832 + off, a1 = (i + 1) / n * 6.2832 + off, dy = rr(-0.025, 0.02);
