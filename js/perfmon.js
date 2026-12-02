@@ -1,4 +1,4 @@
-// perfmon.js – Ruckler-Messung mit eigenem Dev-Reiter „LEISTUNG (RUCKLER)“.
+// perfmon.js – Ruckler-Messung mit eigenem Dev-Reiter „Ruckler-Messung“ (unter LEISTUNG).
 // Misst, wie lange jedes Bild dauert. Ist ein Bild zu lang (ein Ruckler), wird festgehalten, welche Teile des Spiels seit dem vorigen Bild
 // wie viel Zeit gebraucht haben, wie viele Modelle und Shader neu zur Grafikkarte kamen, ob der Browser Speicher aufgeräumt hat und wo man war.
 // Was nicht im Spiel-Code steckt, ist „außerhalb“: Grafikkarte, Shader übersetzen, Speicherbereinigung, Browser.
@@ -91,7 +91,7 @@ function tap(e, fn) { e.addEventListener('pointerup', (ev) => { ev.preventDefaul
 function note(t) { const n = document.getElementById('note'); if (n) { n.textContent = t; n.style.opacity = 1; setTimeout(() => { n.style.opacity = 0; }, 2500); } }
 function section(dev) {
   const h = el('div'), bd = el('div'); h.className = 'dsec' + (open ? ' open' : ''); h.id = 'devPerfSec'; bd.className = 'dbody';
-  const ar = el('span'); ar.className = 'dar'; ar.textContent = '▸'; h.appendChild(ar); h.appendChild(document.createTextNode('LEISTUNG (RUCKLER)'));
+  const ar = el('span'); ar.className = 'dar'; ar.textContent = '▸'; h.appendChild(ar); h.appendChild(document.createTextNode(document.getElementById('devPerfHost') ? 'Ruckler-Messung' : 'LEISTUNG (RUCKLER)'));
   tap(h, () => { open = !open; h.classList.toggle('open', open); try { localStorage.setItem('tiefenlicht.devperf', open ? '1' : '0'); } catch (e) { /* egal */ } });
   bd.appendChild(el('div', 'font: 11px ui-monospace, monospace; line-height: 1.5; margin: 2px 0 4px')).id = 'devPerf';
   { const r = el('div'); r.className = 'row'; const l = el('span', '', 'Ruckler ab'), v = el('span', '', PM.thr + ' ms'), s = el('input'); s.type = 'range'; s.min = 30; s.max = 200; s.step = 5; s.value = PM.thr;
@@ -105,7 +105,8 @@ function section(dev) {
     bd.appendChild(r); }
   bd.appendChild(el('div', 'font-size: 10px; opacity: 0.65; margin: 2px 0 6px; line-height: 1.4', 'Je Ruckler: wie lange das Bild dauerte; davon Spiel-Code (die größten Teile in ms) und „außerhalb“ (Grafikkarte, Shader übersetzen, Speicher aufräumen, Browser). Dazu neue Modelle/Shader und wo du warst. Rot: über 150 ms.'));
   bd.appendChild(el('div', 'font: 10.5px ui-monospace, monospace; line-height: 1.45; user-select: text; -webkit-user-select: text')).id = 'devSpikes';
-  dev.insertBefore(bd, dev.firstChild); dev.insertBefore(h, bd);
+  const host = document.getElementById('devPerfHost');   // im Reiter LEISTUNG des Dev-Menüs als Unterreiter, sonst ganz oben
+  if (host) { host.appendChild(h); host.appendChild(bd); } else { dev.insertBefore(bd, dev.firstChild); dev.insertBefore(h, bd); }
   shown = -1; live();
 }
 function live() {
