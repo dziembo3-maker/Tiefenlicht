@@ -1235,6 +1235,7 @@ function buildDev() {
   sec('RIFFTIERE (ATLANTIS)');
   { const r = row(); r.style.flexWrap = 'wrap';
     [['manta', 'Mantarochen'], ['ray', 'Stechrochen'], ['butterfly', 'Falterfische'], ['blue', 'Blauer Barsch'], ['scorpion', 'Drachenkopf'], ['stripe', 'Lippfische'], ['trigger', 'Drückerfisch'], ['silver', 'Silberfisch-Schwarm']].forEach(([k, n]) => btn(n + ' vor mir', () => { if (!reef.spawnNear(k, S)) note('Hier ist kein Platz'); }, r));
+    btn('4 Mantas vor mir', () => { if (!reef.spawnNear('manta', S, 4)) note('Hier ist kein Platz'); }, r);
     btn('Rifftiere weg', () => reef.clear(), r);
     btn('in den dichten Tangwald', () => { let b = null, bd = 1e9; for (let x = -1400; x <= -400; x += 25) for (let z = -1200; z <= 1200; z += 25) { if (denseK(x, z) < 0.5 || floorH(x, z) < -100) continue; const d = Math.hypot(x - S.x, z - S.z); if (d < bd) { bd = d; b = [x, z]; } } if (b) devTp(b[0], b[1]); else note('Kein Tangwald gefunden'); }, r); }
   { const r2 = row(), l = document.createElement('span'), c = reef.counts(); l.style.fontSize = '11px'; l.textContent = `gerade da: ${Object.values(c).reduce((a, b) => a + b, 0)} Rifftiere in ${reef.groups.length} Gruppen, Tangwald ringsum ${Math.round(reef.fF * 100)} %`; r2.appendChild(l); }

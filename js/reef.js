@@ -422,6 +422,10 @@ export function createReefLife(scene) {
   /** Höhe, in der eine Art hier schwimmt (Bodentiere: direkt auf dem Sand) */
   const wantY = (c, x, z, fl, up) => { if (c.floor && !c.h[1]) return fl; if (up) { const sf = c.surf || [7, 28]; return Math.min(-6, Math.max(fl + (c.minH || c.h[0]), -rr(sf[0], sf[1]))); } return Math.min(-6, fl + rr(c.h[0], c.h[1])); };   // up: oberes Wasser
   // frei von Fels und vom Observatorium (das nur in der Nähe abfragen)
+  /** Abstand zu Fels oder Observatorium (Observatorium nur in der Nähe abgefragt) */
+  function sdf(x, y, z) { const a = rockSDF(x, y, z); return Math.abs(x - OBSV.x) > 45 || Math.abs(z - OBSV.z) > 45 ? a : Math.min(a, obsSDF(x, y, z)); }
+  /** ist die gerade Strecke frei (alle 5 m geprüft)? */
+  function pathFree(x0, y0, z0, x1, y1, z1, r) { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 5); for (let i = 1; i <= n; i++) { const t = i / n; if (sdf(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t) < r) return false; } return true; }
   function freeAt(x, y, z, r) { return rockSDF(x, y, z) > r && (Math.abs(x - OBSV.x) > 45 || Math.abs(z - OBSV.z) > 45 || obsSDF(x, y, z) > r); }
   /** ein Platz für eine neue Gruppe: Wald oder offenes Riff */
   function place(c, sub, forest, near, up) {
@@ -441,14 +445,15 @@ export function createReefLife(scene) {
     }
     return null;
   }
-  function spawn(key, sub, forest, near) {
+  function spawn(key, sub, forest, near, nForce) {
     const c = C[key], up = !near && (!forest || key === 'silver') && R() < (c.up || 0), p = place(c, sub, forest, near, up); if (!p) return null;
-    const gr = forest ? c.grpF : c.grp, dense = forest && denseK(p.x, p.z) > 0.3 ? 1.4 : 1, n = Math.max(1, Math.round(rr(gr[0], gr[1] + 0.99) * dense - 0.49));
+    const gr = forest ? c.grpF : c.grp, dense = forest && denseK(p.x, p.z) > 0.3 ? 1.4 : 1, n = nForce || (c === C.manta && !near && R() < 0.12 ? 3 + (R() < 0.5 ? 1 : 0) : Math.max(1, Math.round(rr(gr[0], gr[1] + 0.99) * dense - 0.49)));   // ab und zu (12 %) kommen Mantas zu dritt oder zu viert
     const look = sub.vh !== undefined ? sub.vh : sub.h || 0;
-    const g = { key, c, forest, up: near ? sub.y - p.fl > 15 : up, x: p.x, y: p.y, z: p.z, yaw: near ? look + PI / 2 : R() * 2 * PI, pitch: 0, sp: c.speed * rr(0.85, 1.15), tx: p.x, ty: p.y, tz: p.z, re: 0, rest: c.floor ? rr(15, 50) : 0, flee: 0, mem: [] };
+    const g = { key, c, forest, up: near ? sub.y - p.fl > 15 : up, x: p.x, y: p.y, z: p.z, yaw: near ? look + PI / 2 : R() * 2 * PI, pitch: 0, sp: c.speed * rr(0.85, 1.15), tx: p.x, ty: p.y, tz: p.z, re: 0, rest: c.floor ? rr(3, 15) : 0, flee: 0, mem: [] };
     const sz = rr(c.size[0], c.size[1]), spread = (n > 12 ? 2.2 : n > 4 ? 1.4 : 0.9) * Math.max(1, sz * 1.6);
     for (let i = 0; i < n; i++) {
-      const o = i === 0 ? [0, 0, 0] : [rr(-1, 1) * spread * (1 + n * 0.03), rr(-0.5, 0.5) * spread * 0.7, rr(-1, 1) * spread * (1 + n * 0.04)];
+      const o = i === 0 ? [0, 0, 0] : c === C.manta ? [(i % 2 ? 1 : -1) * rr(5, 8) * Math.ceil(i / 2) * 0.8, rr(-2, 2), -rr(3, 8) * Math.ceil(i / 2)]   // Mantas: versetzt nebeneinander, mit Abstand für die Flügel
+        : [rr(-1, 1) * spread * (1 + n * 0.03), rr(-0.5, 0.5) * spread * 0.7, rr(-1, 1) * spread * (1 + n * 0.04)];
       g.mem.push({ o, x: g.x + o[0], y: g.y + o[1], z: g.z + o[2], yaw: g.yaw, pitch: 0, roll: 0, ph: R() * 6.3, amp: 1, size: sz * rr(0.9, 1.1), seed: R(), w: R() * 6.3 });
     }
     if (near) { const d = 30; g.tx = g.x + Math.sin(g.yaw) * d; g.tz = g.z + Math.cos(g.yaw) * d; g.re = 15; g.rest = 0; }
@@ -460,10 +465,11 @@ export function createReefLife(scene) {
     for (let k = 0; k < (away ? 6 : 8); k++) {
       let a = R() * 2 * PI; if (away) a = Math.atan2(g.x - sub.x, g.z - sub.z) + rr(-0.9, 0.9);
       else if (g.forest && c.close && L.av && R() < 0.35 && Math.hypot(g.x - L.av.x, g.z - L.av.z) < 30) { const b = R() * 2 * PI, q = rr(4, 8); const px = L.av.x + Math.sin(b) * q, pz = L.av.z + Math.cos(b) * q; a = Math.atan2(px - g.x, pz - g.z); }   // neugierig: zum Boot hin
-      const d = away ? rr(8, 16) : g.forest ? rr(6, 18) : c === C.manta ? rr(30, 60) : rr(10, 30) * (c.speed > 1.4 ? 1.6 : 1);
+      const d = away ? rr(8, 16) : g.forest ? rr(6, 18) : c === C.manta ? rr(30, 60) : c === C.scorpion ? rr(4, 12) : c === C.ray ? rr(12, 30) : rr(10, 30) * (c.speed > 1.4 ? 1.6 : 1);
       const tx = g.x + Math.sin(a) * d, tz = g.z + Math.cos(a) * d; if (!inBiome(tx, tz)) continue;
       const fl = floorH(tx, tz); if (fl < REEF_DEPTH - 6) continue;
       const ty = c.floor ? fl + rr(c.h[0], c.h[1]) : wantY(c, tx, tz, fl, g.up); if (!freeAt(tx, ty, tz, c === C.manta ? 5 : 1.5)) continue;
+      if (c === C.manta && !pathFree(g.x, g.y, g.z, tx, ty, tz, 6)) continue;   // der Manta braucht auch auf dem Weg dorthin Platz für die Flügel
       const fk = forestK(tx, tz); if (g.forest && fk < 0.5 && !away) continue;
       const s = away ? (g.forest ? denseK(tx, tz) * 3 + fk : 0) + R() * 0.3 : R(); if (s > bs) { bs = s; best = [tx, ty, tz]; }
     }
@@ -474,7 +480,7 @@ export function createReefLife(scene) {
   /** Wie viel Tangwald es rings um das Boot gibt (0 bis 1) */
   function forestShare(sub) { let s = 0; for (let i = 0; i < 24; i++) { const a = i * 2.4, d = 12 + (i % 6) * 13; s += forestK(sub.x + Math.sin(a) * d, sub.z + Math.cos(a) * d) > 0.45 ? 1 : 0; } return s / 24; }
 
-  L.spawnNear = (key, sub) => spawn(key, sub, false, true);
+  L.spawnNear = (key, sub, n) => spawn(key, sub, false, true, n);
   L.clear = () => { L.groups.length = 0; };
   L.counts = () => { const o = {}; for (const k of KEYS) o[k] = 0; for (const g of L.groups) o[g.key] += g.mem.length; return o; };
   L.countNear = (x, z, r) => { let n = 0; for (const g of L.groups) if (Math.hypot(g.x - x, g.z - z) < r) n += g.mem.length; return n; };
@@ -500,15 +506,21 @@ export function createReefLife(scene) {
         if (g.rest <= 0) retarget(g, sub, false);
       } else {
         g.re -= dt; const dT = Math.hypot(g.tx - g.x, g.tz - g.z);
-        if (g.re <= 0 || dT < 2.5) { if (c.floor && g.flee <= 0) { g.rest = c === C.ray ? rr(20, 60) : rr(25, 80); g.tx = g.x; g.tz = g.z; } else retarget(g, sub, false); }
+        if (g.re <= 0 || dT < 2.5) { if (c.floor && g.flee <= 0) { g.rest = c === C.ray ? rr(6, 18) : rr(8, 22); g.tx = g.x; g.tz = g.z; } else retarget(g, sub, false); }
         let dx = g.tx - g.x, dy = g.ty - g.y, dz = g.tz - g.z;
         const ahx = g.x + Math.sin(g.yaw) * 4, ahz = g.z + Math.cos(g.yaw) * 4, fla = floorH(ahx, ahz), low = c.floor ? 0.4 : c.minH || Math.max(0.8, c.h[0] * 0.6);
         if (g.y < fla + low) dy += (fla + low + 0.5 - g.y) * 3;
-        if (!freeAt(ahx, g.y, ahz, c === C.manta ? 4 : 1.2)) { g.yaw += dt * c.turn * 1.5; g.re = Math.min(g.re, 0.6); }   // Fels voraus: abdrehen
+        if (c === C.manta) {
+          // Manta: weit vorausschauen (6, 12, 18 m) und auch an den Flügelspitzen; ist etwas im Weg, zur freieren Seite abdrehen und langsamer werden
+          const sy = Math.sin(g.yaw), cy = Math.cos(g.yaw); let blocked = false;
+          for (const [d, lat] of [[6, 0], [12, 0], [18, 0], [8, 3.5], [8, -3.5]]) if (sdf(g.x + sy * d + cy * lat, g.y, g.z + cy * d - sy * lat) < 4.5) { blocked = true; break; }
+          if (blocked) { const side = (k) => { let m = 1e9; for (const d of [6, 12]) m = Math.min(m, sdf(g.x + Math.sin(g.yaw + k) * d, g.y, g.z + Math.cos(g.yaw + k) * d)); return m; };
+            g.yaw += dt * 1.3 * (side(0.6) > side(-0.6) ? 1 : -1); g.slow = 0.5; g.re = Math.min(g.re, 1.5); } else g.slow = 1;
+        } else if (!freeAt(ahx, g.y, ahz, 1.2)) { g.yaw += dt * c.turn * 1.5; g.re = Math.min(g.re, 0.6); }   // Fels voraus: abdrehen
         if (!inBiome(ahx, ahz)) { let a = g.yaw + PI, bk = -1; for (let j = 0; j < 8; j++) { const b = j * PI / 4, px = g.x + Math.sin(b) * 25, pz = g.z + Math.cos(b) * 25, kk = inBiome(px, pz) ? 1 + R() : atlK(px, pz) * 0.5; if (kk > bk) { bk = kk; a = b; } } g.tx = g.x + Math.sin(a) * 20; g.tz = g.z + Math.cos(a) * 20; g.re = 6; }   // am Rand des Bioms (oder der Stadt): zurück ins Riff
         const wy = Math.atan2(dx, dz), wp = Math.max(-0.4, Math.min(0.4, Math.atan2(dy, Math.hypot(dx, dz)))), tr = c.turn * (g.flee > 0 ? 2 : 1);
         g.yaw = wrap(g.yaw + Math.max(-tr * dt, Math.min(tr * dt, wrap(wy - g.yaw)))); g.pitch += (wp - g.pitch) * Math.min(1, dt * 1.2);
-        const sp = g.sp * (g.flee > 0 ? 2.2 : 1) * (c.floor ? 1 : 0.9 + 0.1 * Math.sin(g.mem[0].w + g.re));
+        const sp = (g.slow || 1) * g.sp * (g.flee > 0 ? 2.2 : 1) * (c.floor ? 1 : 0.9 + 0.1 * Math.sin(g.mem[0].w + g.re));
         g.cs = sp; g.x += Math.sin(g.yaw) * Math.cos(g.pitch) * sp * dt; g.z += Math.cos(g.yaw) * Math.cos(g.pitch) * sp * dt; g.y += Math.sin(g.pitch) * sp * dt;
         const fl = floorH(g.x, g.z), mh = c.floor ? 0.05 : c.minH || 0.6; if (c.minH && g.y < fl + mh) g.y += (fl + mh - g.y) * Math.min(1, dt * 1.5); if (g.y < fl + mh * 0.7) g.y = fl + mh * 0.7; if (g.y > -6) g.y = -6;   // der Manta hält Abstand zum Grund
       }
@@ -536,6 +548,9 @@ export function createReefLife(scene) {
         }
         const bx = f.x - avoid.x, by = f.y - avoid.y, bz = f.z - avoid.z, bd = Math.hypot(bx, by, bz) || 1; const ar = g.forest && c.close ? 2.5 : 4.5; if (bd < ar && c !== C.manta) { const w = (ar - bd) * dt * 3; f.x += bx / bd * w; f.y += by / bd * w * 0.4; f.z += bz / bd * w; }
         const flo = floorH(f.x, f.z); if (f.y < flo + 0.04 * f.size) f.y = flo + 0.04 * f.size;
+        if (c === C.manta) { const d = sdf(f.x, f.y, f.z); if (d < 3.5) {   // jeder Manta für sich: aus dem Fels heraus, entlang der Richtung, in der es freier wird
+          const e = 0.8, gx = sdf(f.x + e, f.y, f.z) - sdf(f.x - e, f.y, f.z), gy = sdf(f.x, f.y + e, f.z) - sdf(f.x, f.y - e, f.z), gz = sdf(f.x, f.y, f.z + e) - sdf(f.x, f.y, f.z - e), gl = Math.hypot(gx, gy, gz) || 1, w = Math.min(3.5 - d, dt * 4);
+          f.x += gx / gl * w; f.y += gy / gl * w; f.z += gz / gl * w; } }
         const rate = moving ? (g.flee > 0 ? 1.7 : 1) : 0.35; f.amp = moving ? (g.flee > 0 ? 1.3 : 1) : 0.15;
         f.ph = (f.ph + dt * c.beat * 2 * PI * rate) % (PI * 2000);
       }
