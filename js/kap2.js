@@ -1,6 +1,7 @@
 // kap2.js – Kapitel 2 „Die alte Karte“: der Weg in das Atlantis-Gebiet. Wird geladen, sobald Kapitel 2 begonnen hat.
-//   a1  Mit der alten Karte aus dem Flaschenschiff zur umgestürzten Säule. Das Sonar kennt das Ziel nicht: Man zieht auf der Karte
-//       einen Strich vom Boot zum Ziel, liest Kurs und Entfernung ab und überträgt den Kurs ins Sonar. An der Säule paust man die
+//   a1  Mit der alten Karte aus dem Flaschenschiff zur umgestürzten Säule. Das Sonar kennt das Ziel nicht: Die Karte klebt im neuen
+//       Logbuch; angetippt öffnet sie sich groß. Man zieht einen Strich vom Boot zum Ziel, liest Kurs und Entfernung ab und stellt
+//       beides am Sonartisch ein (Drehrad und Entfernungsfeld in sonartable.js). An der Säule paust man die
 //       Gravuren auf der Bronzeplatte durch (zweites Kartenblatt und Sternenkarte); daneben liegt eine Kassette.
 //   a2  Mit dem zweiten Blatt zum Observatorium. Im Anzug hinein, aufs Podest, durchs Okular: den Himmel drehen, bis das helle
 //       Sternbild der Karte zu sehen ist, Kurs notieren (er steht dann im Sonar). Die leuchtende Linse des Okulars nimmt man mit:
@@ -177,32 +178,25 @@ export function createKap2(scene, ctx) {
     .k2row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: 96vw; }
     .k2row .pill { position: static; display: inline-block; cursor: pointer; } .k2row .pill.off { opacity: 0.35; pointer-events: none; } .k2row .pill.sel { background: rgba(201, 162, 90, 0.35); border-color: rgba(255, 220, 150, 0.8); }
     #k2skySl { width: min(84vw, 380px); height: 44px; margin: 0; accent-color: #c9a25a; touch-action: none; } body.pc #k2skySl { display: none; }
-    #mapBtn { position: fixed; top: calc(114px + env(safe-area-inset-top)); padding: 7px 12px; display: none; }
-    #mapBtn svg { width: 17px; height: 15px; fill: none; stroke: rgba(225, 245, 248, 0.9); stroke-width: 1.5; vertical-align: -3px; }
     @media (orientation: landscape) and (max-height: 520px) { #k2map, #k2sky { flex-direction: row; gap: 18px; } .k2side { display: flex; flex-direction: column; gap: 10px; align-items: center; max-width: 36vw; } #k2mapCv { width: 86vh; height: 86vh; } #k2skyCv { width: 80vh; height: 80vh; } }`;
   document.head.appendChild(css);
   const ui = document.getElementById('ui') || document.body, el = (tag, attrs, parent) => { const e = document.createElement(tag); Object.assign(e, attrs); if (parent) parent.appendChild(e); return e; };
   const pill = (label, parent, fn) => { const b = el('div', { className: 'pill', textContent: label }, parent); b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }); return b; };
-  // Kartenknopf neben Kamera und Scheinwerfer
-  const mapBtn = el('div', { id: 'mapBtn', className: 'pill' }, ui); mapBtn.innerHTML = '<svg viewBox="0 0 17 15"><path d="M1 3l5-2 5 2 5-2v11l-5 2-5-2-5 2z"/><path d="M6 1v11M11 3v11"/></svg><kbd>M</kbd>';
-  mapBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); api.openMap(); });
   // Karte
   const mapEl = el('div', { id: 'k2map' }, ui), mapCv = el('canvas', { id: 'k2mapCv', width: 1024, height: 1024 }, mapEl), mapSide = el('div', { className: 'k2side' }, mapEl);
   const mapTabs = el('div', { className: 'k2row' }, mapSide), mapInfo = el('div', { className: 'k2info' }, mapSide), mapBtns = el('div', { className: 'k2row' }, mapSide);
-  const sendBtn = pill('', mapBtns, () => sendCourse()), closeBtn = pill('', mapBtns, () => api.closeMap());
+  const closeBtn = pill('', mapBtns, () => api.closeMap());
   const mg = mapCv.getContext('2d');
   // Teleskop
   const skyEl = el('div', { id: 'k2sky' }, ui), skyCv = el('canvas', { id: 'k2skyCv', width: 720, height: 720 }, skyEl), skySide = el('div', { className: 'k2side' }, skyEl);
   const skySl = el('input', { id: 'k2skySl', type: 'range', min: -180, max: 180, step: 1, value: 0 }, skySide), skyInfo = el('div', { className: 'k2info' }, skySide), skyBtns = el('div', { className: 'k2row' }, skySide);
   const noteBtn = pill('', skyBtns, () => noteCourse()), skyClose = pill('', skyBtns, () => api.closeSky());
   const sg = skyCv.getContext('2d');
-  // am Sonartisch: Knopf zur alten Karte
-  const tb = document.getElementById('tableBtns'); const tableMap = tb ? pill('', tb, () => api.openMap()) : null; if (tableMap) tableMap.style.display = 'none';
   const tx = (k, v) => ctx.t(k, v);
-  const texts = () => { sendBtn.textContent = tx('map_send'); closeBtn.textContent = tx('map_close'); noteBtn.textContent = tx('sky_note'); skyClose.textContent = tx('map_close'); if (tableMap) tableMap.textContent = tx('map_open'); };
+  const texts = () => { closeBtn.textContent = tx('map_close'); noteBtn.textContent = tx('sky_note'); skyClose.textContent = tx('map_close'); };
 
   // ---------- Karte: Zeichnen ----------
-  const MAP = { open: false, sheet: 0, tgt: null, drag: false, base: [], job: null };
+  const MAP = { open: false, sheet: 0, tgt: null, drag: false, base: [], job: null, thumb: [] };
   const owned = () => (MS.done.includes('m8') ? 1 : 0) + (MS.done.includes('a1') || (MS.active === 'a1' && MS.stage === 'done') ? 2 : 0);
   const sheetsOwned = () => { const o = owned(); return o >= 3 ? [0, 1, 2] : o >= 1 ? [0] : []; };
   const W = 1024, toMap = (sh, x, z) => [W / 2 + (sh.cx - x) / sh.span * W, W / 2 - (z - sh.cz) / sh.span * W], toWorld = (sh, mx, my) => [sh.cx - (mx - W / 2) / W * sh.span, sh.cz - (my - W / 2) / W * sh.span];
@@ -308,14 +302,16 @@ export function createKap2(scene, ctx) {
     const sh = SHEETS[MAP.sheet]; if (sh.stars) return ctx.t('map_info_c');
     if (!MAP.tgt) return ctx.t(MS.active === 'a1' || MS.active === 'a2' ? 'map_info_hint' : 'map_info_hint2');
     const d = Math.hypot(MAP.tgt.x - S.x, MAP.tgt.z - S.z), b = bearing(S.x, S.z, MAP.tgt.x, MAP.tgt.z);
-    return ctx.t('map_info', { b: String(Math.round(b)).padStart(3, '0'), dir: ctx.t('dirs')[Math.round(b / 45) % 8], d: Math.round(d / 5) * 5 });
+    return ctx.t('map_info', { b: String(Math.round(b) % 360).padStart(3, '0'), d: Math.round(d / 5) * 5 });
   }
   function fillTabs() { mapTabs.innerHTML = ''; for (const k of sheetsOwned()) { const b = pill(ctx.t(SHEETS[k].title), mapTabs, () => { MAP.sheet = k; MAP.tgt = null; fillTabs(); }); if (k === MAP.sheet) b.classList.add('sel'); } }
   const mapXY = (e) => { const r = mapCv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * W]; };
   mapCv.addEventListener('pointerdown', (e) => { e.preventDefault(); if (SHEETS[MAP.sheet].stars) return; MAP.drag = true; try { mapCv.setPointerCapture(e.pointerId); } catch (x) { /* egal */ } const [mx, my] = mapXY(e), [x, z] = toWorld(SHEETS[MAP.sheet], mx, my); MAP.tgt = { x, z }; });
   mapCv.addEventListener('pointermove', (e) => { if (!MAP.drag) return; const [mx, my] = mapXY(e), [x, z] = toWorld(SHEETS[MAP.sheet], clamp(mx, 30, W - 30), clamp(my, 30, W - 30)); MAP.tgt = { x, z }; });
   const endDrag = () => { MAP.drag = false; }; mapCv.addEventListener('pointerup', endDrag); mapCv.addEventListener('pointercancel', endDrag);
-  function sendCourse() { if (!MAP.tgt) return; ctx.setCourse(MAP.tgt.x, MAP.tgt.z); ctx.audio.click(0.8); const b = bearing(S.x, S.z, MAP.tgt.x, MAP.tgt.z); ctx.note(ctx.t('map_sent', { b: String(Math.round(b)).padStart(3, '0') })); MAP.tgt = null; api.closeMap(); }
+  /** ein Blatt fertig zeichnen (falls nötig) und als Bild für das Logbuch liefern */
+  function sheetDone(k) { if (MAP.base[k]) return; if (SHEETS[k].stars) { drawStarSheet(); return; } if (!MAP.job || MAP.job.i !== k) MAP.job = { i: k, g: drawSheet(k) }; while (!MAP.job.g.next().done); MAP.job = null; }
+  function mapImg(k) { if (!MAP.thumb[k]) { sheetDone(k); MAP.thumb[k] = MAP.base[k].toDataURL('image/jpeg', 0.82); } return MAP.thumb[k]; }
 
   // ---------- Teleskop: Sternenhimmel ----------
   const SKY = { open: false, az: 0, drag: null, keys: { l: false, r: false }, found: 0, done: false };
@@ -377,15 +373,16 @@ export function createKap2(scene, ctx) {
     hasMap: () => sheetsOwned().length > 0,
     openMap(k) { if (!api.hasMap() || SKY.open) return; const own = sheetsOwned(); MAP.sheet = k != null && own.includes(k) ? k : own.includes(1) ? 1 : 0;
       MAP.tgt = null; MAP.open = true; texts(); fillTabs(); mapEl.classList.add('open'); ctx.unlock(); ctx.audio.click(0.5); },
-    closeMap(esc) { if (!MAP.open) return; MAP.open = false; MAP.drag = false; mapEl.classList.remove('open'); if (!esc) ctx.lock(); },
+    closeMap(esc) { if (!MAP.open) return; MAP.open = false; MAP.drag = false; mapEl.classList.remove('open'); if (!esc && !(ctx.logOpen && ctx.logOpen())) ctx.lock(); },
+    /** Blatt k als Bild (für die Seiten im Logbuch); welche Blätter man hat */
+    mapImg, sheetsOwned,
     openSky() { if (SKY.open) return; SKY.open = true; SKY.found = 0; SKY.az = ((LH_AZ + 150 + 360) % 360); skySl.value = String(Math.round(wrapD(SKY.az))); texts(); skyEl.classList.add('open'); ctx.unlock(); ctx.audio.click(0.6); },
     closeSky(esc) { if (!SKY.open) return; SKY.open = false; SKY.drag = null; SKY.keys.l = SKY.keys.r = false; skyEl.classList.remove('open'); if (!esc) ctx.lock(); },
     overlayOpen: () => MAP.open || SKY.open,
-    /** Tasten, solange Karte oder Teleskop offen sind; M öffnet die Karte. true = erledigt */
+    /** Tasten, solange Karte oder Teleskop offen sind. true = erledigt */
     overlayKey(e) {
-      if (MAP.open) { if (e.code === 'Escape' || e.code === 'KeyM') { api.closeMap(e.code === 'Escape'); return true; } if (e.code === 'Enter') { sendCourse(); return true; } return /^(Key|Arrow|Space)/.test(e.code); }
+      if (MAP.open) { if (e.code === 'Escape') { api.closeMap(true); return true; } return /^(Key|Arrow|Space|Enter)/.test(e.code); }
       if (SKY.open) { if (e.code === 'Escape' || e.code === 'KeyF') { api.closeSky(e.code === 'Escape'); return true; } if (e.code === 'KeyA' || e.code === 'ArrowLeft') SKY.keys.l = true; if (e.code === 'KeyD' || e.code === 'ArrowRight') SKY.keys.r = true; if (e.code === 'Enter' || e.code === 'Space') noteCourse(); return true; }
-      if (e.code === 'KeyM' && api.hasMap() && ctx.started()) { api.openMap(); return true; }
       return false;
     },
     spot(k) { const p = pAt(-2, 18); return { pillar: [p.x, PILLAR.y + 8, p.z], obs: [OBSV.x + 70, OBSV.top + 6, OBSV.z + 40], door: [OBSV.x - 22, OBSV.top + 3, OBSV.z + 2.5], city: [CITY.x + 20, -60, CITY.z - 160], stele: [STELES[0].x + 20, STELES[0].y + 5, STELES[0].z - 30] }[k]; },
@@ -395,16 +392,13 @@ export function createKap2(scene, ctx) {
     texts,
   };
 
-  let tableT = 0;
   api.update = (dt, time) => {
-    // Kartenknopf: neben Kamera, Scheinwerfer und Periskop; im Boot, draußen und beim Gehen in der Kabine
-    { const show = api.hasMap() && ctx.uiOk(); mapBtn.style.display = show ? 'block' : 'none';
-      if (show) { let x = 12; for (const id of ['camBtn', 'lampBtn', 'periBtn']) { const b = document.getElementById(id); if (b && b.offsetWidth) x = Math.max(x, b.offsetLeft + b.offsetWidth + 8); } mapBtn.style.left = x + 'px'; } }
-    if (tableMap && (tableT -= dt) < 0) { tableT = 0.5; tableMap.style.display = api.hasMap() ? 'inline-block' : 'none'; }
+    // Blätter, die man schon hat, nebenbei vorzeichnen (ein paar Millisekunden pro Bild), damit sie im Logbuch gleich bereitliegen
+    if (!MAP.open) { const k = sheetsOwned().find((q) => !MAP.base[q]); if (k !== undefined) { if (SHEETS[k].stars) drawStarSheet(); else { if (!MAP.job || MAP.job.i !== k) MAP.job = { i: k, g: drawSheet(k) }; const t0 = performance.now(); while (performance.now() - t0 < 3) { if (MAP.job.g.next().done) { MAP.job = null; break; } } } } }
     // offene Karte: fehlende Blätter zeichnen (ein paar Zeilen pro Bild), dann das Bild mit Boot und Kurs
     if (MAP.open) {
       if (!MAP.base[MAP.sheet]) { if (SHEETS[MAP.sheet].stars) drawStarSheet(); else { if (!MAP.job || MAP.job.i !== MAP.sheet) MAP.job = { i: MAP.sheet, g: drawSheet(MAP.sheet) }; const t0 = performance.now(); while (performance.now() - t0 < 12) { if (MAP.job.g.next().done) { MAP.job = null; break; } } } }
-      renderMap(); mapInfo.textContent = mapInfoText(); sendBtn.classList.toggle('off', !MAP.tgt); sendBtn.style.display = SHEETS[MAP.sheet].stars ? 'none' : 'inline-block';
+      renderMap(); mapInfo.textContent = mapInfoText();
     }
     if (SKY.open) { SKY.az += ((SKY.keys.r ? 1 : 0) - (SKY.keys.l ? 1 : 0)) * 32 * dt; renderSky(time); skyInfo.textContent = skyInfoText(); noteBtn.style.display = SKY.found > 0.6 && active('a2') && stage() === 'stars' ? 'inline-block' : 'none';
       if (Math.abs(wrapD(+skySl.value - SKY.az)) > 0.6) skySl.value = String(Math.round(wrapD(SKY.az))); }

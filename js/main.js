@@ -80,7 +80,7 @@ const joy = $('joy'), knob = $('knob'), JR = 54;
 function setJoy(dx, dy) { const l = Math.hypot(dx, dy), k = l > JR ? JR / l : 1; dx *= k; dy *= k; knob.style.transform = `translate(${dx}px,${dy}px)`; const m = Math.min(1, Math.hypot(dx, dy) / JR), dz = m < 0.1 ? 0 : (m - 0.1) / 0.9, a = Math.atan2(dy, dx); I.jx = Math.cos(a) * dz; I.jy = Math.sin(a) * dz; }
 window.addEventListener('pointerdown', (e) => {
   if (!started || M.open) return;
-  if (e.target.closest && e.target.closest('.btn,.pill,#sonar,#table,#menu,#log,#dev,#tapes,#camUI,#horch,#photoBig')) return; if (V.st === 'table' && V.mode === 'in' && !CAMV.on) return;
+  if (e.target.closest && e.target.closest('.btn,.pill,#sonar,#table,#menu,#log,#dev,#tapes,#camUI,#horch,#photoBig,#k2map,#k2sky')) return; if (V.st === 'table' && V.mode === 'in' && !CAMV.on) return;
   if (CAMV.on) {   // im Sucher: jeder Finger sieht sich um; mit gefangener Maus löst ein Klick aus
     if (e.pointerType === 'mouse' && lockOK && e.target === canvas) { if (document.pointerLockElement !== canvas) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (x) { /* egal */ } } else if (e.button === 0) shoot(); return; }
     if (I.lookId === null) { I.lookId = e.pointerId; I.lx = e.clientX; I.ly = e.clientY; } return;
@@ -287,7 +287,7 @@ function cameraStep(dt) {
 C.look.set(S.x, S.y + 1, S.z + 2);
 
 // ---------- Kabine: Ego-Perspektive ----------
-const HOLE_P = { x: HOLE.x, z: HOLE.z, kind: 'hole', always: true }, table = createTable(S, nav, $('tableCv'), () => sectors[0], () => (MS.done.includes('m5') || (MS.active === 'm5' && MS.stage) ? [HOLE_P] : []), (p) => (p.kind === 'hole' ? t('s_hole') : devReveal || seen.has(Math.round(p.x) + ',' + Math.round(p.z)) ? t('s_' + (p.short || p.kind)) : p.find ? '?' : null), () => t('compass')), eyeL = new T.Vector3(), winCol = new T.Vector3(), tmpS = new T.Vector3(), fadeEl = $('fade'), actEl = $('act'), modeEl = $('mode');
+const HOLE_P = { x: HOLE.x, z: HOLE.z, kind: 'hole', always: true }, table = createTable(S, nav, $('tableCv'), () => sectors[0], () => (MS.done.includes('m5') || (MS.active === 'm5' && MS.stage) ? [HOLE_P] : []), (p) => (p.kind === 'hole' ? t('s_hole') : devReveal || seen.has(Math.round(p.x) + ',' + Math.round(p.z)) ? t('s_' + (p.short || p.kind)) : p.find ? '?' : null), () => t('compass'), { onSet: (b, d) => { audio.click(0.8); note(t('tc_noted', { b: String(b).padStart(3, '0'), d })); save(); } }), eyeL = new T.Vector3(), winCol = new T.Vector3(), tmpS = new T.Vector3(), fadeEl = $('fade'), actEl = $('act'), modeEl = $('mode');
 let switching = false;
 function ui() { document.body.className = (V.mode === 'in' ? 'in ' + V.st : V.mode === 'dive' ? 'dive' : 'out') + (PC ? ' pc' : '') + (FS_OK ? ' fs' : '') + (M.open ? ' menu' : '') + (CAMV.on ? ' cam' : '') + (PERI.on ? ' peri' : '') + (PERI.on && PERI.red ? ' periRed' : ''); $('modeL').textContent = V.mode === 'in' ? t('to_out') : t('to_in'); fsPlace(); }
 function applyMode() {
@@ -380,7 +380,7 @@ function helmetExhale() {
 }
 window.addEventListener('resize', () => { if (V.mode === 'dive') drawHelmet(); });
 function setSt(s) {
-  const was = V.st; V.st = s; if (s === 'table') unlock(); if (s === 'seat') sonHint();
+  const was = V.st; V.st = s; if (s === 'table') unlock(); if (was === 'table' && s !== 'table') table.blur(); if (s === 'seat') sonHint();
   if (s === 'seat') { V.yaw = 0; V.pitch = 0; } else if (s === 'table') { V.yaw = -Math.PI / 2; V.pitch = -0.55; }
   else if (was === 'seat') { V.px = 0; V.pz = 0.2; } else if (was === 'table') { V.px = -0.15; V.pz = -1.3; }
   ui();
@@ -434,7 +434,7 @@ const C2_FIRST = { a1: 'find', a2: 'find' };
 let CH2 = null, ch2Loading = false;
 const ch2Ctx = { MS, S, t: (k, v) => t(k, v), banner: (a, b) => banner(a, b), note: (x) => note(x), addLog: (e) => addLog(e), dir8: (x, z) => DIR8(x, z), sync: () => syncMis(), save: () => save(), audio: null, world,
   finish: (id, pid) => { const m = MISSIONS[misIdx(id)]; if (m && MS.active === id) finishMission(m, pid); }, input: () => !!(I.up || I.down || I.keys.Space || I.keys.ShiftLeft || I.keys.ShiftRight),
-  nav, diver, get V() { return V; }, unlock: () => unlock(), lock: () => lockMouse(), started: () => started, setCourse: (x, z) => { nav.course = { x, z }; save(); }, flood: () => hasFlood() && MS.floodOn,
+  nav, diver, get V() { return V; }, logOpen: () => logOpen(), unlock: () => unlock(), lock: () => lockMouse(), started: () => started, setCourse: (x, z) => { nav.course = { x, z }; save(); }, flood: () => hasFlood() && MS.floodOn,
   uiOk: () => started && !M.open && !CAMV.on && !horchOpen && !tapesOpen && !PERI.on && (V.mode === 'out' || (V.mode === 'in' && V.st !== 'table')) };
 function loadCh2() { if (CH2 || ch2Loading) return; ch2Loading = true; ch2Ctx.audio = audio;
   import('./kap2.js').then((mod) => { CH2 = mod.createKap2(scene, ch2Ctx); if (MS.active && isCh2(MS.active) && !MS.stage) CH2.start(MS.active); }).catch((e) => { ch2Loading = false; console.error(e); }); }
@@ -904,6 +904,15 @@ function paginate(blocks) {
   }
   flush(); return pages.length ? pages : [[]];
 }
+/** Kapitel 2: die Kartenblätter kleben im neuen Logbuch, unter der Notiz, zu der sie gehören; antippen öffnet sie groß */
+const MAPS2 = { 0: [0], 1: [1, 2] };
+function mapFig(list) {
+  const own = CH2.sheetsOwned(), ks = list.filter((k) => own.includes(k)), d = mkDiv('logMaps'); if (!ks.length) return d;
+  const W = logPg.clientWidth, H = logPg.clientHeight, sz = Math.floor(Math.min(ks.length > 1 ? W * 0.46 : W * 0.66, H * (ks.length > 1 ? 0.42 : 0.5)));
+  for (const k of ks) { const f = mkDiv('logMapF'), im = document.createElement('img'); im.className = 'logMap'; im.src = CH2.mapImg(k); im.style.width = im.style.height = sz + 'px';
+    im.addEventListener('pointerup', () => { if (!logSwiped) CH2.openMap(k); }); f.appendChild(im); f.appendChild(mkDiv('logMapC', t(['map_t_a', 'map_t_b', 'map_t_c'][k]) + ' · ' + t('map_tap'))); d.appendChild(f); }
+  return d;
+}
 function bookBlocks() {
   const B = [], head = (txt) => B.push({ el: mkDiv('logHead', txt) });
   if (logTab === 'cap' && bookCh === 2) {   // eigene Notizen im neuen Buch
@@ -912,7 +921,8 @@ function bookBlocks() {
       if (!pageHas2(i)) { B.push({ el: mkDiv('logBlank', '· · ·'), brk: i > 0, mark: (n) => { BOOK.cap[i] = n; } }); continue; }
       B.push({ el: mkDiv('logTitle capTitle', pg[0]), brk: i > 0, mark: (n) => { BOOK.cap[i] = n; } });
       for (const par of pg[1].split('\n\n')) B.push({ cls: 'logPar', text: par });
-      if (pg[2]) B.push({ el: mkDiv('logSign', pg[2]) }); }
+      if (pg[2]) B.push({ el: mkDiv('logSign', pg[2]) });
+      if (CH2 && MAPS2[i]) B.push({ el: mapFig(MAPS2[i]) }); }
   } else if (logTab === 'cap') {
     head(t('log_cap_h')); BOOK.cap = [];
     for (let i = 0; i <= curPage(); i++) { const pg = t('pages')[i]; if (!pg) continue;
@@ -1034,15 +1044,17 @@ function cabinStep(dt) {
   cabin.update(dt, eyeL.set(-V.hx, V.hy, V.hz), winCol.set(0.07, 0.34, 0.52).multiplyScalar(U.uDeep.value * 1.5), pxScale);
   target = pickTarget(); cabin.highlight(target);
   table.step(dt);
-  if (V.st === 'table') { table.draw(); if (frames % 12 === 0) $('tableInfo').textContent = nav.course ? t('table_course', { d: String(Math.round(Math.hypot(nav.course.x - S.x, nav.course.z - S.z) / 5) * 5).padStart(3, '0') }) : t('table_info'); }
+  if (V.st === 'table') { table.draw(); table.drawDial(); table.keys(dt, I.keys); if (frames % 12 === 0) $('tableInfo').textContent = nav.course ? t('table_course', { d: String(Math.round(Math.hypot(nav.course.x - S.x, nav.course.z - S.z) / 5) * 5).padStart(3, '0') }) : t('table_info'); }
   else if (frames % 6 === 0) { table.draw(cabin.scopeCtx, 256); cabin.scopeTex.needsUpdate = true; }
 }
-window.addEventListener('keydown', (e) => { if (e.repeat) return;
+window.addEventListener('keydown', (e) => {
+  { const tg = e.target; if (tg && tg.tagName === 'INPUT' && tg.type === 'text') { if (e.code === 'Enter' || e.code === 'NumpadEnter') table.confirm(); else if (e.code === 'Escape') tg.blur(); return; } }   // Eingabefeld am Sonartisch: Tasten gehören dem Feld
+  if (e.repeat) return;
   if (e.code === 'Digit1' && PC && FS_OK && !(e.target && e.target.tagName === 'INPUT')) { toggleFs(); return; }
   if (bigEl.classList.contains('open')) { if (e.code === 'Escape') bigEl.classList.remove('open'); return; }
   if (M.open) { if (e.code === 'Escape' && performance.now() - escT > 350) { if (M.panel !== 'main') showPanel('main'); else if (started) closeMenu(); } else if (e.code === 'Enter' && M.panel === 'main') goBtn(); return; }
   if (e.code === 'KeyE' && devOn && started) { toggleDev(); return; }
-  if (CH2 && started && CH2.overlayKey(e)) return;   // Kapitel 2: alte Karte (M) und Teleskop
+  if (CH2 && started && CH2.overlayKey(e)) return;   // Kapitel 2: große Karte und Teleskop
   if (logOpen() && /^(KeyA|KeyD|ArrowLeft|ArrowRight)$/.test(e.code)) { turnPage(e.code === 'KeyA' || e.code === 'ArrowLeft' ? -1 : 1); return; }   // im Logbuch blättern A / D statt zu gehen
   if (tapesOpen && (e.code === 'Escape' || e.code === 'KeyF')) { closeTapes(e.code === 'Escape'); return; }
   if (horchOpen && (e.code === 'Escape' || e.code === 'KeyF')) { closeHorch(e.code === 'Escape'); return; }
@@ -1098,7 +1110,7 @@ function frame(now) {
     nearBell = MS.active === 'm5' && MS.stage === 'bell' && V.mode !== 'dive' && Math.hypot(BELL.x - S.x, BELL.z - S.z) < 16 && S.y - floorH(BELL.x, BELL.z) < 18;
     $('camBtn').style.display = hasCam() && started && !CAMV.on && !horchOpen && !tapesOpen && (V.mode === 'out' || V.st === 'seat') ? 'block' : 'none';
     $('lampBtn').style.display = hasFlood() && started && !CAMV.on && !horchOpen && !tapesOpen && (V.mode === 'out' || V.st === 'seat') ? 'block' : 'none'; $('lampBtn').classList.toggle('on', MS.floodOn); { const cb = $('camBtn'); if (cb.offsetWidth) $('lampBtn').style.left = (cb.offsetLeft + cb.offsetWidth + 8) + 'px'; else $('lampBtn').style.left = ''; { const lb = $('lampBtn'), pb = $('periBtn'); let x = 12; for (const b of [cb, lb]) if (b.offsetWidth) x = Math.max(x, b.offsetLeft + b.offsetWidth + 8); pb.style.left = x + 'px'; } }   // direkt hinter den Kamera-Knopf, egal wie breit der ist
-    { const hb = $('helpBtn'), on = started && !!MS.active && !CAMV.on && !horchOpen && !tapesOpen; hb.style.display = on ? 'block' : 'none'; if (on) { let x = 12; for (const id of ['camBtn', 'lampBtn', 'periBtn', 'mapBtn']) { const b = $(id); if (b && b.offsetWidth) x = Math.max(x, b.offsetLeft + b.offsetWidth + 8); } hb.style.left = x + 'px'; } }   // Hilfeknopf: rechts neben Kamera und Scheinwerfer, sonst an deren Platz
+    { const hb = $('helpBtn'), on = started && !!MS.active && !CAMV.on && !horchOpen && !tapesOpen; hb.style.display = on ? 'block' : 'none'; if (on) { let x = 12; for (const id of ['camBtn', 'lampBtn', 'periBtn']) { const b = $(id); if (b && b.offsetWidth) x = Math.max(x, b.offsetLeft + b.offsetWidth + 8); } hb.style.left = x + 'px'; } }   // Hilfeknopf: rechts neben Kamera und Scheinwerfer, sonst an deren Platz
     crashStepText();
     $('periBtn').style.display = hasPeri() && started && !CAMV.on && !PERI.on && !horchOpen && !tapesOpen && (V.mode === 'out' || V.st === 'seat') ? 'block' : 'none';
     if (ch2On && started && !M.open && MS.c2.ch !== 2 && MS.done.includes('m8') && !MS.active && !c2Pend) { c2Pend = true; setTimeout(beginCh2, c2Delay * 1000); }
@@ -1202,149 +1214,213 @@ function devSpot(k) { const p = CH2.spot(k), l = CH2.look(k); if (!p) return; if
 function goTo(p) { if (!p) return; const a = Math.atan2(S.x - p.x, S.z - p.z), d = p.kind === 'wreck' ? 38 : p.kind === 'bell' ? 14 : 26; devTp(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, p.x, p.z); }
 function buildDev() {
   const F = fauna; devEl.innerHTML = ''; let cur = devEl;
-  // Klappreiter: ein Klick auf die Überschrift öffnet oder schließt den Abschnitt; welche offen sind, bleibt gespeichert
-  const sec = (name) => { const h = document.createElement('div'), ar = document.createElement('span'), bd = document.createElement('div'); h.className = 'dsec' + (devSecs.has(name) ? ' open' : ''); ar.className = 'dar'; ar.textContent = '▸'; h.appendChild(ar); h.appendChild(document.createTextNode(name)); bd.className = 'dbody';
-    devTap(h, () => { if (devSecs.has(name)) devSecs.delete(name); else devSecs.add(name); h.classList.toggle('open', devSecs.has(name)); try { localStorage.setItem('tiefenlicht.devsec', JSON.stringify([...devSecs])); } catch (x) { /* egal */ } });
-    devEl.appendChild(h); devEl.appendChild(bd); cur = bd; };
+  // Klappreiter in mehreren Ebenen: ein Klick auf die Überschrift öffnet oder schließt den Abschnitt; welche offen sind, bleibt gespeichert (Schlüssel: Pfad der Überschriften)
+  const sec = (name, parent = devEl) => { const key = parent === devEl ? name : parent.dataset.key + '/' + name, h = document.createElement('div'), ar = document.createElement('span'), bd = document.createElement('div');
+    h.className = 'dsec' + (devSecs.has(key) ? ' open' : ''); ar.className = 'dar'; ar.textContent = '▸'; h.appendChild(ar); h.appendChild(document.createTextNode(name)); bd.className = 'dbody'; bd.dataset.key = key;
+    devTap(h, () => { if (devSecs.has(key)) devSecs.delete(key); else devSecs.add(key); h.classList.toggle('open', devSecs.has(key)); try { localStorage.setItem('tiefenlicht.devsec', JSON.stringify([...devSecs])); } catch (x) { /* egal */ } });
+    parent.appendChild(h); parent.appendChild(bd); cur = bd; return bd; };
   const h3 = (t) => { const e = document.createElement('h3'); e.textContent = t; cur.appendChild(e); };
   let bn = 0; const btn = (label, fn, parent = cur) => { const b = document.createElement('span'), i = bn++; b.className = 'pill mini'; b.textContent = label; devTap(b, () => { fn(); if (!b.isConnected) devFlash(i); }); parent.appendChild(b); return b; };
   const row = () => { const r = document.createElement('div'); r.className = 'row'; cur.appendChild(r); return r; };
+  const wrapRow = () => { const r = row(); r.style.flexWrap = 'wrap'; return r; };
+  const info = (txt) => { const r = row(), l = document.createElement('span'); l.style.fontSize = '11px'; l.style.opacity = '0.85'; l.textContent = txt; r.appendChild(l); return l; };
   // Regler: Name, Schieber, Wert
   const sl = (label, min, max, step, get, set, unit = ' s') => { const r = row(), l = document.createElement('span'), v = document.createElement('span'), s = document.createElement('input'); s.type = 'range'; s.min = min; s.max = max; s.step = step; s.value = get(); l.textContent = label; v.textContent = '≈' + get() + unit;
     s.addEventListener('input', () => { set(+s.value); v.textContent = '≈' + s.value + unit; devSave(); }); r.appendChild(l); r.appendChild(s); r.appendChild(v); };
-  sec('TIERE');
-  h3('FISCHE & HAI · ANZAHL UM DAS BOOT');
+  const outside = () => { if (V.mode === 'in') { V.mode = 'out'; applyMode(); } };
+  const stageTxt = (id, names) => (MS.active === id ? 'Stufe: ' + (names[MS.stage] || MS.stage || 'Dose suchen') : 'Mission läuft nicht');
+
+  // ================= LEISTUNG =================
+  { const L = sec('LEISTUNG'); const host = document.createElement('div'); host.id = 'devPerfHost'; L.appendChild(host);   // perfmon.js setzt hier den Reiter „Ruckler“ ein
+    cur = L; info(`Bildaufbau: ${(renderer.info.render.triangles / 1e6).toFixed(2)} Mio. Dreiecke, ${renderer.info.render.calls} Zeichenaufrufe, Pixeldichte ${PR}, Kantenglättung ${MSAA ? 'an' : 'aus'}`); }
+
+  // ================= TIERE =================
+  const TI = sec('TIERE');
+  sec('Hauptbiom: Fische & Hai', TI);
+  h3('ANZAHL UM DAS BOOT');
   DEV_NAMES.forEach((n, si) => { const r = row(), l = document.createElement('span'), v = document.createElement('span'), s = document.createElement('input'); s.type = 'range'; s.min = 0; s.max = F.max[si]; s.step = 1; s.value = F.cfg[si].n; l.textContent = n; v.textContent = s.value;
     s.addEventListener('input', () => { F.setCount(si, +s.value); v.textContent = s.value; devSave(); }); r.appendChild(l); r.appendChild(s); r.appendChild(v); });
-  h3('FISCHE & HAI · VOR MIR ERSCHEINEN LASSEN'); { const r = row(); r.style.flexWrap = 'wrap'; DEV_NAMES.forEach((n, si) => btn(n, () => F.spawnNear(si, S), r)); }
+  h3('VOR MIR ERSCHEINEN LASSEN'); { const r = wrapRow(); DEV_NAMES.forEach((n, si) => btn(n, () => F.spawnNear(si, S), r)); }
   h3('HAI'); sl('Hai kommt vorbei alle', 20, 300, 5, () => fauna.sharkGap, (x) => { fauna.sharkGap = x; fauna.sharkT = Math.min(fauna.sharkT, x); });
-  { const r = row(); r.style.flexWrap = 'wrap'; btn('Hai jetzt vorbei', () => fauna.sharkPass(S), r); const lb = () => (F.attract ? 'Haie: kommen auf mich zu' : 'Haie auf mich zukommen lassen'), b = btn(lb(), () => { F.attract = !F.attract; b.textContent = lb(); devSave(); }, r); }
+  { const r = wrapRow(); btn('Hai jetzt vorbei', () => fauna.sharkPass(S), r); const lb = () => (F.attract ? 'Haie: kommen auf mich zu' : 'Haie auf mich zukommen lassen'), b = btn(lb(), () => { F.attract = !F.attract; b.textContent = lb(); devSave(); }, r); }
   h3('BEGEGNUNGEN'); sl('Begegnung alle', 8, 120, 1, () => fauna.encGap, (x) => { fauna.encGap = x; fauna.encT = Math.min(fauna.encT, x); });
-  { const r = row(); btn('Begegnung jetzt', () => { if (!fauna.encounter(S)) note('Keine Begegnung möglich (zu flach)'); }, r); btn('Fisch vor dem Fenster jetzt', () => { if (!visitNow()) note('Vor dem Fenster ist kein Platz'); }, r); }
-  h3('SCHWÄRME'); sl('Schwarm alle', 15, 300, 5, () => schools.gap, (x) => { schools.gap = x; schools.timer = Math.min(schools.timer, x); });
-  { const r = row(); r.style.flexWrap = 'wrap';
+  { const r = wrapRow(); btn('Begegnung jetzt', () => { if (!fauna.encounter(S)) note('Keine Begegnung möglich (zu flach)'); }, r); btn('Fisch vor dem Fenster jetzt', () => { if (!visitNow()) note('Vor dem Fenster ist kein Platz'); }, r); }
+  { const r2 = row(), l = document.createElement('span'); l.id = 'devLive'; l.style.fontSize = '11px'; r2.appendChild(l); devLive(); }
+  sec('Schwärme', TI);
+  sl('Schwarm alle', 15, 300, 5, () => schools.gap, (x) => { schools.gap = x; schools.timer = Math.min(schools.timer, x); });
+  { const r = wrapRow();
     ['Kometenschwarm', 'Saphir-Plättchen', 'Neon-Säbelfische'].forEach((n, ti) => btn(n + ' jetzt', () => { const t = schools.types[ti]; t.on = false; t.m.visible = false; if (!schools.spawn(ti, S, true)) note('Hier ist kein Platz für den Schwarm (zu flach)'); devLive(); }, r));
     btn('Schwarm: Wirbel jetzt', () => schools.swirl(), r); btn('Schwärme weg', () => schools.clear(), r); }
-  { const r2 = row(), l = document.createElement('span'); l.id = 'devLive'; l.style.fontSize = '11px'; r2.appendChild(l); devLive(); }
-  sec('FUNDSTÜCKE (STARTGEBIET)');
-  { const r = row(); r.style.flexWrap = 'wrap'; let k = 0;
-    for (const f of FINDS) { const n = f.kind === 'shard' ? 'Scherbe ' + (++k) + (f.tape != null ? ' + Kassette' : '') : f.kind === 'skiff' ? 'Kleines Wrack' : f.kind === 'chest' ? 'Schatzkiste' : 'Ananas'; btn(n, () => devTp(f.x + 7, f.z + 7, f.x, f.z), r); }
-    btn('alle mitnehmen', () => { for (const f of FINDS) FD.got[f.id] = true; syncMis(); save(); }, r);
-    btn('zurücksetzen', () => { for (const k2 of Object.keys(FD.got)) delete FD.got[k2]; for (const f of FINDS) seen.delete(Math.round(f.x) + ',' + Math.round(f.z)); syncMis(); save(); }, r);
-    const l = document.createElement('span'); l.style.fontSize = '11px'; l.textContent = `Scherben: ${shardCount()} von 6, Karte ${FD.got.w ? 'ja' : 'nein'}, Gold ${FD.got.c ? 'ja' : 'nein'}, Ananas ${FD.got.a ? 'ja' : 'nein'}`; r.appendChild(l); }
-  sec('RIFFTIERE (ATLANTIS)');
-  { const r = row(); r.style.flexWrap = 'wrap';
+  sec('Riff (Atlantis)', TI);
+  { const r = wrapRow();
     [['manta', 'Mantarochen'], ['ray', 'Stechrochen'], ['butterfly', 'Falterfische'], ['blue', 'Blauer Barsch'], ['scorpion', 'Drachenkopf'], ['stripe', 'Lippfische'], ['trigger', 'Drückerfisch'], ['silver', 'Silberfisch-Schwarm']].forEach(([k, n]) => btn(n + ' vor mir', () => { if (!reef.spawnNear(k, S)) note('Hier ist kein Platz'); }, r));
     btn('4 Mantas vor mir', () => { if (!reef.spawnNear('manta', S, 4)) note('Hier ist kein Platz'); }, r);
-    btn('Rifftiere weg', () => reef.clear(), r);
-    btn('in den dichten Tangwald', () => { let b = null, bd = 1e9; for (let x = -1400; x <= -400; x += 25) for (let z = -1200; z <= 1200; z += 25) { if (denseK(x, z) < 0.5 || floorH(x, z) < -100) continue; const d = Math.hypot(x - S.x, z - S.z); if (d < bd) { bd = d; b = [x, z]; } } if (b) devTp(b[0], b[1]); else note('Kein Tangwald gefunden'); }, r); }
-  { const r2 = row(), l = document.createElement('span'), c = reef.counts(); l.style.fontSize = '11px'; l.textContent = `gerade da: ${Object.values(c).reduce((a, b) => a + b, 0)} Rifftiere in ${reef.groups.length} Gruppen, Tangwald ringsum ${Math.round(reef.fF * 100)} %`; r2.appendChild(l); }
-  sec('TIEFSEETIERE');
+    btn('Rifftiere weg', () => reef.clear(), r); }
+  { const c = reef.counts(); info(`gerade da: ${Object.values(c).reduce((a, b) => a + b, 0)} Rifftiere in ${reef.groups.length} Gruppen, Tangwald ringsum ${Math.round(reef.fF * 100)} %`); }
+  sec('Tiefsee', TI);
   { const C = deepLife.cfg, row1 = (label, key, max) => { const r = row(), l = document.createElement('span'), v = document.createElement('span'), s = document.createElement('input'); s.type = 'range'; s.min = 0; s.max = max; s.step = 1; s.value = C[key]; l.textContent = label; v.textContent = s.value; s.addEventListener('input', () => { C[key] = +s.value; v.textContent = s.value; }); r.appendChild(l); r.appendChild(s); r.appendChild(v); };
-    h3('HÄUFIGKEIT · HÖCHSTENS GLEICHZEITIG (AB 180 M, VOLL AB 240 M)'); row1('Laternenfisch-Schwärme', 'schools', 2); row1('Krill-Bänder', 'krill', 3); row1('Tiefsee-Mondfisch', 'mola', 2); row1('Laternenträger-Angler', 'angler', 3); row1('Riesen-Schlammstachel', 'eel', 3); row1('Riesen-Staatsqualle', 'siphon', 3);
+    h3('HÖCHSTENS GLEICHZEITIG (AB 180 M, VOLL AB 240 M)'); row1('Laternenfisch-Schwärme', 'schools', 2); row1('Krill-Bänder', 'krill', 3); row1('Tiefsee-Mondfisch', 'mola', 2); row1('Laternenträger-Angler', 'angler', 3); row1('Riesen-Schlammstachel', 'eel', 3); row1('Riesen-Staatsqualle', 'siphon', 3);
     h3('SCHWARMGRÖSSE'); { const r = row(), l = document.createElement('span'), v = document.createElement('span'), s = document.createElement('input'); s.type = 'range'; s.min = 20; s.max = 200; s.step = 10; s.value = C.schoolN; l.textContent = 'Laternenfische je Schwarm'; v.textContent = s.value; s.addEventListener('input', () => { C.schoolN = +s.value; v.textContent = s.value; }); r.appendChild(l); r.appendChild(s); r.appendChild(v); }
-    h3('VOR MIR ERSCHEINEN LASSEN'); { const r = row(); r.style.flexWrap = 'wrap'; for (const [k, n] of [['school', 'Laternenfisch-Schwarm'], ['krill', 'Krill'], ['mola', 'Tiefsee-Mondfisch'], ['angler', 'Laternenträger-Angler'], ['eel', 'Riesen-Schlammstachel'], ['siphon', 'Riesen-Staatsqualle']]) btn(n, () => deepLife.spawnNear(k, S), r); btn('Tiefseetiere weg', () => deepLife.clear(), r); }
-    { const r2 = row(), l = document.createElement('span'), c = deepLife.counts(); l.style.fontSize = '11px'; l.textContent = `gerade da: ${c.school} Schwärme, ${c.krill} Krill, ${c.mola} Mondfisch, ${c.angler} Angler, ${c.eel} Schlammstachel, ${c.siphon} Quallen`; r2.appendChild(l); } }
-  sec('WALE');
-  h3('POTTWALE'); { const r = row(); r.style.flexWrap = 'wrap';
+    h3('VOR MIR ERSCHEINEN LASSEN'); { const r = wrapRow(); for (const [k, n] of [['school', 'Laternenfisch-Schwarm'], ['krill', 'Krill'], ['mola', 'Tiefsee-Mondfisch'], ['angler', 'Laternenträger-Angler'], ['eel', 'Riesen-Schlammstachel'], ['siphon', 'Riesen-Staatsqualle']]) btn(n, () => deepLife.spawnNear(k, S), r); btn('Tiefseetiere weg', () => deepLife.clear(), r); }
+    { const c = deepLife.counts(); info(`gerade da: ${c.school} Schwärme, ${c.krill} Krill, ${c.mola} Mondfisch, ${c.angler} Angler, ${c.eel} Schlammstachel, ${c.siphon} Quallen`); } }
+  sec('Wale', TI);
+  h3('POTTWALE'); { const r = wrapRow();
     btn('Pottwale vor mich (Test)', () => { MS.pod = { x: S.x + Math.sin(S.h) * 70, z: S.z + Math.cos(S.h) * 70, kind: 'test', seed: Math.floor(Math.random() * 1e6) }; syncPod(); save(); buildDev(); }, r);
     btn('Pottwal-Ort neu würfeln', () => { MS.pod = choosePod(S.x, S.z, 400, POD_FIXED); syncPod(); save(); buildDev(); }, r); btn('zu den Pottwalen', () => { const c = whales.center(); if (c) devTp(c.x + 45, c.z + 30, c.x, c.z); }, r); btn('Pottwale weg', () => { MS.pod = null; syncPod(); save(); buildDev(); }, r);
-    const r2 = row(), l = document.createElement('span'); l.style.fontSize = '11px'; const c = whales.center(); l.textContent = c ? `Pottwale (${MS.pod.kind}): ${Math.round(Math.hypot(c.x - S.x, c.z - S.z))} m entfernt` : 'keine Pottwale'; r2.appendChild(l); }
-  h3('BUCKELWALE'); { const r = row(); r.style.flexWrap = 'wrap';
+    const c = whales.center(); info(c ? `Pottwale (${MS.pod.kind}): ${Math.round(Math.hypot(c.x - S.x, c.z - S.z))} m entfernt` : 'keine Pottwale'); }
+  h3('BUCKELWALE'); { const r = wrapRow();
     btn('Buckelwale vor mich (Test)', () => { devHump = { x: S.x + Math.sin(S.h) * 70, z: S.z + Math.cos(S.h) * 70, seed: Math.floor(Math.random() * 1e6) }; syncHump(); buildDev(); }, r);
     btn('zu den Buckelwalen', humpGo, r); btn('Kraftschlag', () => hump.kick(), r);
     btn('Buckelwale weg', () => { devHump = null; humpShown = null; hump.setPod(null); syncHump(); buildDev(); }, r);
-    const r2 = row(), l = document.createElement('span'); l.style.fontSize = '11px'; const c = hump.center(); l.textContent = c ? `Buckelwale: ${hump.list.length} Tiere, ${Math.round(Math.hypot(c.x - S.x, c.z - S.z))} m entfernt` : 'keine Buckelwale'; r2.appendChild(l); }
-  sec('ORTE');
-  { const r = row(); r.style.flexWrap = 'wrap';
-    btn('Start', () => devTp(cxAt(-86), -86 + 0.001)); btn('Wrack', () => goTo({ x: -300, z: 236, kind: 'wreck' })); btn('Kristallgrotte', () => goTo({ x: 111, z: 63, kind: 'grove' }));
-    btn('Schnee-Ebene', () => goTo({ x: PLAIN.x + 30, z: PLAIN.z + 26, kind: 'grove' })); btn('Walskelett', () => goTo({ x: WHALE.x, z: WHALE.z, kind: 'wreck' })); btn('Taucherglocke', () => goTo({ x: BELL.x, z: BELL.z, kind: 'bell' }));
-    btn('Kristallhain', () => goTo(nearest('grove'))); btn('Korallengarten', () => goTo(nearest('garden'))); btn('Warmer Spalt', () => goTo(nearest('vent'))); btn('Loch', () => devTp(HOLE.x + 15, HOLE.z - 9, HOLE.x, HOLE.z)); const rv = btn(devReveal ? 'Orte: aufgedeckt' : 'Alle Orte aufdecken', () => { devReveal = !devReveal; try { localStorage.setItem('tiefenlicht.devreveal', devReveal ? '1' : '0'); } catch (x) { /* egal */ } rv.textContent = devReveal ? 'Orte: aufgedeckt' : 'Alle Orte aufdecken'; }); btn('Abgrund (Kante)', () => { if (V.mode === 'in') { V.mode = 'out'; applyMode(); } tpTo(cxAt(215), -60, 215, 0); save(); }); btn('Abgrund (Grund)', () => { if (!devDeep) { note('Erst unter Ausrüstung die Tiefengrenze ausschalten'); return; } if (V.mode === 'in') { V.mode = 'out'; applyMode(); } tpTo(90, floorH(90, 700) + 12, 700, 0); save(); });
-    btn('Plateau (300 m)', () => { if (V.mode === 'in') { V.mode = 'out'; applyMode(); } const x = PLAT.x + PLAT.dx * 4, z = PLAT.z + PLAT.dz * 4; tpTo(x, floorH(x, z) + 4, z, Math.atan2(PLAT.dx, PLAT.dz)); save(); });
-    btn('Tiefsee (250 m)', () => { if (V.mode === 'in') { V.mode = 'out'; applyMode(); } tpTo(60, -250, 640, 0); save(); }); }
-  sec('MISSIONEN');
-  h3('ALLGEMEIN'); { const r = row(); r.style.flexWrap = 'wrap';
+    const c = hump.center(); info(c ? `Buckelwale: ${hump.list.length} Tiere, ${Math.round(Math.hypot(c.x - S.x, c.z - S.z))} m entfernt` : 'keine Buckelwale'); }
+
+  // ================= ORTE =================
+  const OR = sec('ORTE');
+  sec('Startgebiet', OR);
+  { const r = wrapRow();
+    btn('Start', () => devTp(cxAt(-86), -86 + 0.001), r); btn('Wrack', () => goTo({ x: -300, z: 236, kind: 'wreck' }), r); btn('Kristallgrotte', () => goTo({ x: 111, z: 63, kind: 'grove' }), r);
+    btn('Schnee-Ebene', () => goTo({ x: PLAIN.x + 30, z: PLAIN.z + 26, kind: 'grove' }), r); btn('Walskelett', () => goTo({ x: WHALE.x, z: WHALE.z, kind: 'wreck' }), r); btn('Taucherglocke', () => goTo({ x: BELL.x, z: BELL.z, kind: 'bell' }), r);
+    btn('Kristallhain', () => goTo(nearest('grove')), r); btn('Korallengarten', () => goTo(nearest('garden')), r); btn('Warmer Spalt', () => goTo(nearest('vent')), r); btn('Loch', () => devTp(HOLE.x + 15, HOLE.z - 9, HOLE.x, HOLE.z), r); }
+  sec('Abgrund & Tiefsee', OR);
+  { const r = wrapRow();
+    btn('Abgrund (Kante)', () => { outside(); tpTo(cxAt(215), -60, 215, 0); save(); }, r); btn('Abgrund (Grund)', () => { if (!devDeep) { note('Erst unter Ausrüstung die Tiefengrenze ausschalten'); return; } outside(); tpTo(90, floorH(90, 700) + 12, 700, 0); save(); }, r);
+    btn('Plateau (300 m)', () => { outside(); const x = PLAT.x + PLAT.dx * 4, z = PLAT.z + PLAT.dz * 4; tpTo(x, floorH(x, z) + 4, z, Math.atan2(PLAT.dx, PLAT.dz)); save(); }, r);
+    btn('Tiefsee (250 m)', () => { outside(); tpTo(60, -250, 640, 0); save(); }, r); }
+  sec('Atlantis (Kapitel 2)', OR);
+  { const r = wrapRow();
+    for (const [k, n] of [['pillar', 'Säule'], ['obs', 'Observatorium'], ['door', 'Tür des Observatoriums'], ['stele', 'erster Runenstein'], ['city', 'Becken der Stadt']]) btn(n, () => { if (!CH2) { note('Kapitel 2 ist noch nicht geladen'); return; } devSpot(k); }, r);
+    btn('in den dichten Tangwald', () => { let b = null, bd = 1e9; for (let x = -1400; x <= -400; x += 25) for (let z = -1200; z <= 1200; z += 25) { if (denseK(x, z) < 0.5 || floorH(x, z) < -100) continue; const d = Math.hypot(x - S.x, z - S.z); if (d < bd) { bd = d; b = [x, z]; } } if (b) devTp(b[0], b[1]); else note('Kein Tangwald gefunden'); }, r); }
+  sec('Anzeige', OR);
+  { const r = wrapRow(); const rv = btn(devReveal ? 'Orte: aufgedeckt' : 'Alle Orte aufdecken', () => { devReveal = !devReveal; try { localStorage.setItem('tiefenlicht.devreveal', devReveal ? '1' : '0'); } catch (x) { /* egal */ } rv.textContent = devReveal ? 'Orte: aufgedeckt' : 'Alle Orte aufdecken'; }, r); }
+
+  // ================= FUNDSTÜCKE =================
+  sec('FUNDSTÜCKE');
+  { const r = wrapRow(); let k = 0;
+    for (const f of FINDS) { const n = f.kind === 'shard' ? 'Scherbe ' + (++k) + (f.tape != null ? ' + Kassette' : '') : f.kind === 'skiff' ? 'Kleines Wrack' : f.kind === 'chest' ? 'Schatzkiste' : 'Ananas'; btn(n, () => devTp(f.x + 7, f.z + 7, f.x, f.z), r); } }
+  { const r = wrapRow();
+    btn('alle mitnehmen', () => { for (const f of FINDS) FD.got[f.id] = true; syncMis(); save(); buildDev(); }, r);
+    btn('zurücksetzen', () => { for (const k2 of Object.keys(FD.got)) delete FD.got[k2]; for (const f of FINDS) seen.delete(Math.round(f.x) + ',' + Math.round(f.z)); syncMis(); save(); buildDev(); }, r); }
+  info(`Scherben: ${shardCount()} von 6, Karte ${FD.got.w ? 'ja' : 'nein'}, Gold ${FD.got.c ? 'ja' : 'nein'}, Ananas ${FD.got.a ? 'ja' : 'nein'}`);
+
+  // ================= MISSIONEN =================
+  const MI = sec('MISSIONEN');
+  { const r = wrapRow();
     btn('nächste starten', () => { startMission(); buildDev(); }, r);
-    btn('zur Dose', () => { const l = misTarget() || (MS.active === 'm5' ? HOLE : null); if (!l) return; devTp(l.x + 14, l.z + 12, l.x, l.z); }, r);
-    btn('alle zurücksetzen', () => { MS.active = null; MS.stage = null; MS.cam = false; MS.suit = false; MS.tooth = MS.can2 = false; MS.pod = null; MS.hump = null; MS.done.length = 0; MS.pageSeen = -1; cabin.state.tapeIn = 0; audio.tapeTrack(0); syncMis(); save(); }, r); }
-  h3('DAS LOCH'); { const r = row(); r.style.flexWrap = 'wrap';
-    btn('Loch-Mission starten', () => { MS.done = ['m1', 'm2', 'm3', 'm4']; MS.cam = true; MS.active = null; MS.stage = null; MS.suit = false; MS.tooth = MS.can2 = false; MS.markSeen = false; MS.pageSeen = 4; startMission(); buildDev(); }, r);
-    btn('Loch: nächste Stufe', () => { if (MS.active !== 'm5') return; const ST = [null, 'mark', 'bell', 'cave', 'tooth'], NM = ['Dose am Rand', 'Seite lesen, Loch markieren', 'zur Glocke', 'Höhle: Zahn und Dose', 'zurück ins Boot'], k = (ST.indexOf(MS.stage) + 1) % ST.length; MS.stage = ST[k]; if (k >= 3) MS.suit = true; MS.tooth = MS.can2 = k === 4; MS.markSeen = k >= 2; syncMis(); save(); note('Stufe: ' + NM[k]); buildDev(); }, r);
+    btn('zum Ziel', () => { const l = misTarget() || (MS.active ? MISSIONS[misIdx(MS.active)] : null); if (!l) return; devTp(l.x + 14, l.z + 12, l.x, l.z); }, r);
+    btn('alle zurücksetzen', () => { MS.active = null; MS.stage = null; MS.cam = false; MS.suit = false; MS.tooth = MS.can2 = false; MS.pod = null; MS.hump = null; MS.done.length = 0; MS.pageSeen = -1; cabin.state.tapeIn = 0; audio.tapeTrack(0); syncMis(); save(); buildDev(); }, r); }
+  info(MS.active ? 'läuft: ' + MS.active + (MS.stage ? ' · Stufe ' + MS.stage : '') : 'keine Mission läuft');
+  /** Mission aus Kapitel 1 starten: alle davor gelten als erledigt, die Ausrüstung passt dazu */
+  const startCh1 = (id) => { const i = CH1.findIndex((m) => m.id === id); if (i < 0) return; if (MS.active) { const a = MS.active; MS.active = null; MS.stage = null; if (isCh2(a) && CH2) CH2.reset(a); }
+    devHump = null; MS.done = MS.done.filter((d) => isCh2(d)).concat(CH1.slice(0, i).map((m) => m.id)); const has = (x) => MS.done.includes(x);
+    MS.cam = has('m3'); MS.suit = has('m5'); MS.flood = MS.floodOn = has('m7'); MS.tooth = MS.can2 = false; MS.markSeen = false; MS.pod = null; MS.hump = null; MS.pageSeen = CH1[i].page; MS.fresh = -1; crashReset(); BLOW.on = false;
+    syncMis(); startMission(CH1[i]); buildDev(); };
+  const toMis = (id) => { const m = MISSIONS[misIdx(id)]; devTp(m.x + 14, m.z + 12, m.x, m.z); };
+  const K1 = sec('Kapitel 1', MI);
+  sec('1 · Die alte Galeone', K1); { const r = wrapRow(); btn('starten', () => startCh1('m1'), r); btn('zur Dose', () => toMis('m1'), r); }
+  sec('2 · Der Wal im Schnee', K1); { const r = wrapRow(); btn('starten', () => startCh1('m2'), r); btn('zur Dose', () => toMis('m2'), r); }
+  sec('3 · Die Kristallgrotte', K1); { const r = wrapRow(); btn('starten', () => startCh1('m3'), r); btn('zur Dose', () => toMis('m3'), r); btn('zu den großen Kristallen', () => { const p = MISSIONS[misIdx('m3')].photo; devTp(p.x + 20, p.z + 16, p.x, p.z); }, r); }
+  sec('4 · Die Großen', K1); { const r = wrapRow(); btn('starten', () => startCh1('m4'), r); btn('zu den Pottwalen', () => { const c = whales.center(); if (c) devTp(c.x + 45, c.z + 30, c.x, c.z); else note('Erst die Mission starten'); }, r); }
+  sec('5 · Das Loch', K1);
+  { const r = wrapRow();
+    btn('starten', () => startCh1('m5'), r);
+    btn('nächste Stufe', () => { if (MS.active !== 'm5') return; const ST = [null, 'mark', 'bell', 'cave', 'tooth'], NM = ['Dose am Rand', 'Seite lesen, Loch markieren', 'zur Glocke', 'Höhle: Zahn und Dose', 'zurück ins Boot'], k = (ST.indexOf(MS.stage) + 1) % ST.length; MS.stage = ST[k]; if (k >= 3) MS.suit = true; MS.tooth = MS.can2 = k === 4; MS.markSeen = k >= 2; syncMis(); save(); note('Stufe: ' + NM[k]); buildDev(); }, r);
     btn('zum Loch', () => devTp(HOLE.x + 15, HOLE.z - 9, HOLE.x, HOLE.z), r);
+    btn('zur Taucherglocke', () => goTo({ x: BELL.x, z: BELL.z, kind: 'bell' }), r);
     btn('zum Zahn (Taucher)', () => { if (V.mode !== 'dive') return; const tt = CAVE.tooth; diver.x = tt.x - 2; diver.y = tt.y + 1.4; diver.z = tt.z - 1; diver.vx = diver.vy = diver.vz = 0; toggleDev(false); }, r);
     btn('in die Höhle (Taucher)', () => { if (!hasSuit()) { devSuit = true; try { localStorage.setItem('tiefenlicht.devsuit', '1'); } catch (x) { /* egal */ } } const go = () => { const m = CAVE.mid; diver.x = m.x - 0.8; diver.y = CAVE.floorY + 1.75; diver.z = m.z - 1.2; diver.vx = diver.vy = diver.vz = 0; diver.yaw = 0.6; }; toggleDev(false); if (V.mode === 'dive') go(); else { devTp(HOLE.x + 1, HOLE.z + 1); V.mode = 'in'; applyMode(); suitOut(); setTimeout(go, 700); } }, r);
     btn('Höhlendose zurücklegen', () => { MS.can2 = false; MS.tooth = false; if (MS.active === 'm5' && MS.stage === 'tooth') MS.stage = 'cave'; syncMis(); save(); }, r); }
-  h3('AUFRÜSTUNG'); { const r = row(); r.style.flexWrap = 'wrap';
-    btn('Aufrüstungs-Mission starten', () => { for (const d of ['m1', 'm2', 'm3', 'm4', 'm5', 'm6']) if (!MS.done.includes(d)) MS.done.push(d); MS.done = MS.done.filter((d) => d !== 'm7'); MS.cam = true; MS.suit = true; MS.active = null; MS.stage = null; MS.flood = MS.floodOn = false; MS.pageSeen = 7; syncMis(); startMission(MISSIONS[misIdx('m7')]); buildDev(); }, r);
-    btn('zum Scheinwerfer (Boot)', () => devTp(LAMP.x + 22, LAMP.z + 10, LAMP.x, LAMP.z), r);
-    btn('Scheinwerfer aufheben', () => { if (MS.active === 'm7' && MS.stage === 'lamp') { takeLamp(); lampAboard(); } }, r);
-    btn('zu den Tanks', () => { const m = MISSIONS[misIdx('m7')]; devTp(m.x + 12, m.z + 10, m.x, m.z); }, r);
-    const r2 = row(), l = document.createElement('span'); l.style.fontSize = '11px'; l.textContent = MS.active === 'm7' ? 'Stufe: ' + ({ lamp: 'Scheinwerfer am Wrack holen (zu Fuß)', lampback: 'zurück ins Boot', tanks: 'zu den Ballasttanks' }[MS.stage] || MS.stage) : 'Mission läuft nicht'; r2.appendChild(l); }
-  h3('DIE PROBEFAHRT'); { const r = row(); r.style.flexWrap = 'wrap';
-    btn('Probefahrt starten', () => { for (const d of ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']) if (!MS.done.includes(d)) MS.done.push(d); MS.done = MS.done.filter((d) => d !== 'm8'); MS.cam = true; MS.suit = true; MS.flood = true; MS.active = null; MS.stage = null; MS.pageSeen = 8; crashReset(); syncMis(); startMission(MISSIONS[misIdx('m8')]); buildDev(); }, r);
-    btn('über den Abgrund (120 m)', () => { if (V.mode === 'in') { V.mode = 'out'; applyMode(); } tpTo(PLAT.x + PLAT.dx * 70, -120, PLAT.z + PLAT.dz * 70, S.h); save(); }, r);
-    btn('Strömung jetzt', () => { if (MS.active === 'm8' && MS.stage === 'dive') { if (V.mode === 'dive') suitIn(); beginCurrent(); } }, r);
-    btn('schon abgestürzt', () => { if (MS.active === 'm8' && (MS.stage === 'dive' || MS.stage === 'current')) { if (V.mode === 'dive') suitIn(); crashImpact(); buildDev(); } }, r);
-    btn('nächster Schritt', () => { const s = MS.stage; if (MS.active !== 'm8') return; if (s === 'crashed') crashDo('propOff'); else if (s === 'kitProp') crashDo('kitProp'); else if (s === 'fitProp') crashDo('propOn'); else if (s === 'tools') crashDo('tools'); else if (s === 'weld') { CR.weldT = 0; MS.stage = 'blow'; syncMis(); save(); } else if (s === 'blow') crashBlow(); else if (s === 'lift') { CR.liftT = 9; } else if (s === 'rise') { if (V.mode === 'dive') suitIn(); tpTo(S.x, -18, S.z, S.h); } buildDev(); }, r);
-    btn('zur Kittiwake (zu Fuß)', () => { if (MS.active === 'm8' && M8.indexOf(MS.stage) >= 2 && V.mode === 'dive') { const p = crash.toolsW; diver.x = p.x + (LAND.x - p.x) * 0.15; diver.z = p.z + (LAND.z - p.z) * 0.15; diver.y = floorH(diver.x, diver.z) + 1.75; } }, r);
-    const r2 = row(), l = document.createElement('span'); l.style.fontSize = '11px'; l.textContent = MS.active === 'm8' ? 'Stufe: ' + ({ dive: 'über dem Abgrund abtauchen (Strömung bei 150 m)', current: 'Strömung', crashed: 'abgestürzt: aussteigen, Schraube abbauen', kitProp: 'Schraube der Kittiwake abbauen', fitProp: 'Schraube einsetzen', tools: 'Dose und Schweißgerät an der Tür', weld: 'Riss schweißen', blow: 'Hebel in der Kabine', lift: 'hebt sich', rise: 'steigt auf (Anblasen)', bottle: 'Flaschenschiff bergen' }[MS.stage] || MS.stage) : 'Mission läuft nicht'; r2.appendChild(l); }
-  h3('DIE SÄNGER'); { const r = row(); r.style.flexWrap = 'wrap';
-    btn('Buckelwal-Mission starten', () => { devHump = null; MS.done = MS.done.filter((d) => d !== 'm6'); for (const d of ['m1', 'm2', 'm3', 'm4', 'm5']) if (!MS.done.includes(d)) MS.done.push(d); MS.cam = true; MS.active = null; MS.stage = null; MS.hump = null; MS.pageSeen = 6; syncMis(); startMission(MISSIONS[misIdx('m6')]); buildDev(); }, r);
+  info(stageTxt('m5', { mark: 'Seite lesen, Loch markieren', bell: 'zur Glocke', cave: 'Höhle: Zahn und Dose', tooth: 'zurück ins Boot' }));
+  sec('6 · Die Sänger', K1);
+  { const r = wrapRow();
+    btn('starten', () => startCh1('m6'), r);
     btn('zu den Buckelwalen', humpGo, r);
     btn('Wale ziehen jetzt weiter', humpMove, r);
     btn('Foto zählt als gemacht', () => { if (MS.active !== 'm6') return; if (MS.stage === 'listen') { MS.stage = 'watch'; syncMis(); } if (MS.stage === 'watch' && humpWatchT <= 0) humpWatchT = 10; }, r);
-    btn('jetzt abtauchen', () => { if (MS.active !== 'm6') { hump.dive(); return; } if (MS.stage === 'listen') { MS.stage = 'watch'; syncMis(); } if (MS.stage === 'watch') humpWatchT = 0.01; }, r);
-    const r2 = row(), l = document.createElement('span'); l.style.fontSize = '11px'; l.textContent = MS.active === 'm6' ? 'Stufe: ' + ({ listen: 'suchen', watch: humpWatchT > 0 ? 'Foto gemacht, gleich tauchen sie ab' : 'beobachten, Foto fehlt', follow: 'folgen', end: 'geschafft' }[MS.stage] || MS.stage) : 'Mission läuft nicht'; r2.appendChild(l); }
-  sec('KAPITEL 2');
-  { const r = row(); r.style.flexWrap = 'wrap';
+    btn('jetzt abtauchen', () => { if (MS.active !== 'm6') { hump.dive(); return; } if (MS.stage === 'listen') { MS.stage = 'watch'; syncMis(); } if (MS.stage === 'watch') humpWatchT = 0.01; }, r); }
+  info(stageTxt('m6', { listen: 'suchen', watch: humpWatchT > 0 ? 'Foto gemacht, gleich tauchen sie ab' : 'beobachten, Foto fehlt', follow: 'folgen', end: 'geschafft' }));
+  sec('7 · Aufrüstung', K1);
+  { const r = wrapRow();
+    btn('starten', () => startCh1('m7'), r);
+    btn('zum Scheinwerfer (Boot)', () => devTp(LAMP.x + 22, LAMP.z + 10, LAMP.x, LAMP.z), r);
+    btn('Scheinwerfer aufheben', () => { if (MS.active === 'm7' && MS.stage === 'lamp') { takeLamp(); lampAboard(); } }, r);
+    btn('zu den Tanks', () => toMis('m7'), r); }
+  info(stageTxt('m7', { lamp: 'Scheinwerfer am Wrack holen (zu Fuß)', lampback: 'zurück ins Boot', tanks: 'zu den Ballasttanks' }));
+  sec('8 · Die Probefahrt', K1);
+  { const r = wrapRow();
+    btn('starten', () => startCh1('m8'), r);
+    btn('über den Abgrund (120 m)', () => { outside(); tpTo(PLAT.x + PLAT.dx * 70, -120, PLAT.z + PLAT.dz * 70, S.h); save(); }, r);
+    btn('Strömung jetzt', () => { if (MS.active === 'm8' && MS.stage === 'dive') { if (V.mode === 'dive') suitIn(); beginCurrent(); } }, r);
+    btn('schon abgestürzt', () => { if (MS.active === 'm8' && (MS.stage === 'dive' || MS.stage === 'current')) { if (V.mode === 'dive') suitIn(); crashImpact(); buildDev(); } }, r);
+    btn('nächster Schritt', () => { const s = MS.stage; if (MS.active !== 'm8') return; if (s === 'crashed') crashDo('propOff'); else if (s === 'kitProp') crashDo('kitProp'); else if (s === 'fitProp') crashDo('propOn'); else if (s === 'tools') crashDo('tools'); else if (s === 'weld') { CR.weldT = 0; MS.stage = 'blow'; syncMis(); save(); } else if (s === 'blow') crashBlow(); else if (s === 'lift') { CR.liftT = 9; } else if (s === 'rise') { if (V.mode === 'dive') suitIn(); tpTo(S.x, -18, S.z, S.h); } buildDev(); }, r);
+    btn('zur Kittiwake (zu Fuß)', () => { if (MS.active === 'm8' && M8.indexOf(MS.stage) >= 2 && V.mode === 'dive') { const p = crash.toolsW; diver.x = p.x + (LAND.x - p.x) * 0.15; diver.z = p.z + (LAND.z - p.z) * 0.15; diver.y = floorH(diver.x, diver.z) + 1.75; } }, r); }
+  info(stageTxt('m8', { dive: 'über dem Abgrund abtauchen (Strömung bei 150 m)', current: 'Strömung', crashed: 'abgestürzt: aussteigen, Schraube abbauen', kitProp: 'Schraube der Kittiwake abbauen', fitProp: 'Schraube einsetzen', tools: 'Dose und Schweißgerät an der Tür', weld: 'Riss schweißen', blow: 'Hebel in der Kabine', lift: 'hebt sich', rise: 'steigt auf (Anblasen)', bottle: 'Flaschenschiff bergen' }));
+  const K2 = sec('Kapitel 2', MI);
+  sec('Kapitel', K2);
+  { const r = wrapRow();
     const lb = () => (ch2On ? 'Kapitel 2: freigeschaltet (ausschalten)' : 'Kapitel 2 freischalten'), b = btn(lb(), () => { ch2On = !ch2On; try { localStorage.setItem('tiefenlicht.ch2', ch2On ? '1' : '0'); } catch (x) { /* egal */ } c2Pend = false; if (!ch2On && MS.active && isCh2(MS.active)) abortMission(MS.active); syncMis(); save(); b.textContent = lb(); buildDev(); }, r);
     btn('Kapitel 1 als erledigt markieren', () => { for (const m of CH1) if (!MS.done.includes(m.id)) MS.done.push(m.id); if (MS.active && !isCh2(MS.active)) { MS.active = null; MS.stage = null; } MS.cam = true; MS.suit = true; MS.flood = true; MS.fresh = -1; MS.pageSeen = curPage(); syncMis(); save(); buildDev(); }, r);
     btn('Kapitelwechsel jetzt zeigen', () => { if (!ch2On) { note('Erst Kapitel 2 freischalten'); return; } if (!MS.done.includes('m8')) { note('Erst Kapitel 1 abschließen'); return; } if (MS.active) { note('Erst die laufende Mission beenden'); return; } MS.c2.ch = 1; c2Pend = true; toggleDev(false); setTimeout(beginCh2, 600); }, r);
     btn('Kapitel 2 zurücksetzen', () => { if (MS.active && isCh2(MS.active)) abortMission(MS.active); MS.done = MS.done.filter((d) => !isCh2(d)); MS.c2 = Object.assign(MS.c2, { ch: 1, fresh: -1, got: null, fallY: null, lens: false, city: false, cityseen: false }); for (let k = LOG.length - 1; k >= 0; k--) if (LOG[k].ch === 2) LOG.splice(k, 1); c2Pend = false; syncMis(); save(); buildDev(); }, r); }
-  h3('MISSIONEN STARTEN (vorige gelten als erledigt, das Boot springt hin)');
-  { const r = row(); r.style.flexWrap = 'wrap';
-    const startC2 = (id, spot) => { if (!ch2On) { ch2On = true; try { localStorage.setItem('tiefenlicht.ch2', '1'); } catch (x) { /* egal */ } } for (const m of CH1) if (!MS.done.includes(m.id)) MS.done.push(m.id); MS.cam = MS.suit = MS.flood = true; MS.fresh = -1; MS.pageSeen = curPage();
-      if (MS.active) { const a = MS.active; MS.active = null; MS.stage = null; if (isCh2(a) && CH2) CH2.reset(a); } MS.c2.ch = 2; const i = CH2M.findIndex((m) => m.id === id); MS.done = MS.done.filter((d) => !isCh2(d)); for (const m of CH2M.slice(0, i)) MS.done.push(m.id);
-      MS.c2.got = null; syncMis(); MS.c2.fresh = -1; startMission(MISSIONS[misIdx(id)]); const go = () => { if (!CH2) { setTimeout(go, 250); return; } if (spot) devSpot(spot); }; go(); buildDev(); };
-    btn('Mission 1: zur Säule', () => startC2('a1', null), r); btn('Mission 2: Observatorium', () => startC2('a2', null), r); }
-  h3('ORTE'); { const r = row(); r.style.flexWrap = 'wrap';
-    for (const [k, n] of [['pillar', 'Säule'], ['obs', 'Observatorium'], ['stele', 'erster Runenstein'], ['city', 'Becken der Stadt']]) btn(n, () => { if (!CH2) { note('Kapitel 2 ist noch nicht geladen'); return; } devSpot(k); }, r);
-    btn('auf das Podest (zu Fuß)', () => { if (!CH2) return; const p = CH2.eye, put = () => { diver.x = p.x; diver.z = p.z + 0.3; diver.y = p.y + 1.8; }; if (V.mode !== 'dive') { devSpot('door'); setTimeout(() => { setMode('in'); setTimeout(() => { suitOut(); setTimeout(put, 1500); }, 900); }, 600); } else put(); }, r); }
-  h3('ABKÜRZUNGEN'); { const r = row(); r.style.flexWrap = 'wrap';
-    btn('Licht aus (innen und Scheinwerfer)', () => { cabin.state.lampT = 0.08; MS.floodOn = false; lampApply(); }, r);
-    btn('Karte öffnen', () => { if (CH2) { toggleDev(false); setTimeout(() => CH2.openMap(), 200); } }, r);
+  info('Kapitel ' + (MS.c2.ch === 2 ? '2 läuft' : '1') + (ch2On ? '' : ' · Kapitel 2 gesperrt') + (CH2 ? ' · geladen' : '') + (MS.active && isCh2(MS.active) ? ' · ' + MS.active + ' Stufe: ' + MS.stage : '') + (MS.c2.lens ? ' · Linse' : '') + (MS.c2.city ? ' · Kurs zur Stadt' : ''));
+  /** Mission aus Kapitel 2 starten: Kapitel 1 und die Missionen davor gelten als erledigt */
+  const startC2 = (id) => { if (!ch2On) { ch2On = true; try { localStorage.setItem('tiefenlicht.ch2', '1'); } catch (x) { /* egal */ } } for (const m of CH1) if (!MS.done.includes(m.id)) MS.done.push(m.id); MS.cam = MS.suit = MS.flood = true; MS.fresh = -1; MS.pageSeen = curPage();
+    if (MS.active) { const a = MS.active; MS.active = null; MS.stage = null; if (isCh2(a) && CH2) CH2.reset(a); } MS.c2.ch = 2; const i = CH2M.findIndex((m) => m.id === id); MS.done = MS.done.filter((d) => !isCh2(d)); for (const m of CH2M.slice(0, i)) MS.done.push(m.id);
+    MS.c2.got = null; syncMis(); MS.c2.fresh = -1; startMission(MISSIONS[misIdx(id)]); buildDev(); };
+  const spot = (k) => { if (!CH2) { note('Kapitel 2 ist noch nicht geladen'); return; } devSpot(k); };
+  sec('1 · Die alte Karte', K2);
+  { const r = wrapRow();
+    btn('starten', () => startC2('a1'), r); btn('zur Säule', () => spot('pillar'), r);
+    btn('alte Karte öffnen', () => { if (CH2) { toggleDev(false); setTimeout(() => CH2.openMap(0), 200); } }, r);
+    btn('Notizen im Logbuch', () => { toggleDev(false); setTimeout(() => openLog('cap', 2), 200); }, r); }
+  info(stageTxt('a1', { find: 'Säule suchen', done: 'Gravuren durchgepaust' }));
+  sec('2 · Sterne unter Wasser', K2);
+  { const r = wrapRow();
+    btn('starten', () => startC2('a2'), r); btn('zum Observatorium', () => spot('obs'), r); btn('zur Tür', () => spot('door'), r);
+    btn('auf das Podest (zu Fuß)', () => { if (!CH2) return; const p = CH2.eye, put = () => { diver.x = p.x; diver.z = p.z + 0.3; diver.y = p.y + 1.8; }; if (V.mode !== 'dive') { devSpot('door'); setTimeout(() => { setMode('in'); setTimeout(() => { suitOut(); setTimeout(put, 1500); }, 900); }, 600); } else put(); }, r);
     btn('Teleskop öffnen', () => { if (CH2) { if (MS.active === 'a2' && MS.stage !== 'lens' && MS.stage !== 'back') CH2.dev.stage('stars'); toggleDev(false); setTimeout(() => CH2.dev.sky(), 200); } }, r);
     btn('Kurs notiert, Linse holen', () => { if (CH2) CH2.dev.lensBack(); }, r);
-    const r2 = row(), l = document.createElement('span'); l.style.fontSize = '11px'; l.textContent = 'Kapitel ' + (MS.c2.ch === 2 ? '2 läuft' : '1') + (ch2On ? '' : ' · Kapitel 2 gesperrt') + (CH2 ? ' · geladen' : '') + (MS.active && isCh2(MS.active) ? ' · ' + MS.active + ' Stufe: ' + MS.stage : '') + (MS.c2.lens ? ' · Linse' : '') + (MS.c2.city ? ' · Kurs zur Stadt' : ''); r2.appendChild(l); }
-  sec('AUSRÜSTUNG');
-  h3('BOOT'); { const r = row(); r.style.flexWrap = 'wrap'; const lb = () => (devDeep ? 'Tiefengrenze: aufgehoben' : 'Tiefengrenze aufheben'), b = btn(lb(), () => { devDeep = !devDeep; try { localStorage.setItem('tiefenlicht.devdeep', devDeep ? '1' : '0'); } catch (x) { /* egal */ } b.textContent = lb(); }, r); }
+    btn('Blatt „Von der Säule“', () => { if (CH2) { toggleDev(false); setTimeout(() => CH2.openMap(1), 200); } }, r);
+    btn('zum ersten Runenstein', () => spot('stele'), r); btn('zum Becken der Stadt', () => spot('city'), r);
+    btn('Licht aus (innen und Scheinwerfer)', () => { cabin.state.lampT = 0.08; MS.floodOn = false; lampApply(); }, r); }
+  info(stageTxt('a2', { find: 'Observatorium suchen', enter: 'hineingehen', stars: 'Sternbild suchen', lens: 'Linse nehmen', back: 'zurück ins Boot' }));
+
+  // ================= AUSRÜSTUNG =================
+  const AU = sec('AUSRÜSTUNG');
+  sec('Boot', AU);
+  { const r = wrapRow(); const lb = () => (devDeep ? 'Tiefengrenze: aufgehoben' : 'Tiefengrenze aufheben'), b = btn(lb(), () => { devDeep = !devDeep; try { localStorage.setItem('tiefenlicht.devdeep', devDeep ? '1' : '0'); } catch (x) { /* egal */ } b.textContent = lb(); }, r); }
   { const r = row(), l = document.createElement('span'), v = document.createElement('span'), s = document.createElement('input'); s.type = 'range'; s.min = 1; s.max = 5; s.step = 0.25; s.value = devLamp; l.textContent = 'Scheinwerfer'; v.textContent = devLamp + '×';
     s.addEventListener('input', () => { devLamp = +s.value; v.textContent = devLamp + '×'; try { localStorage.setItem('tiefenlicht.devlamp', String(devLamp)); } catch (x) { /* egal */ } U.uLampOn.value = (V.mode === 'dive' ? 0.5 : 1) * (1 + (devLamp - 1) * 0.35); lampDev(); }); r.appendChild(l); r.appendChild(s); r.appendChild(v); }
-  { const r = row(); r.style.flexWrap = 'wrap'; const lb = () => (devFlood ? 'Flutlicht: frei' : 'Flutlicht freischalten'), b = btn(lb(), () => { devFlood = !devFlood; try { localStorage.setItem('tiefenlicht.devflood', devFlood ? '1' : '0'); } catch (x) { /* egal */ } b.textContent = lb(); lampApply(); }, r); }
-  h3('TAUCHERANZUG'); { const r = row(); r.style.flexWrap = 'wrap';
+  { const r = wrapRow(); const lb = () => (devFlood ? 'Flutlicht: frei' : 'Flutlicht freischalten'), b = btn(lb(), () => { devFlood = !devFlood; try { localStorage.setItem('tiefenlicht.devflood', devFlood ? '1' : '0'); } catch (x) { /* egal */ } b.textContent = lb(); lampApply(); }, r); }
+  sec('Taucheranzug', AU);
+  { const r = wrapRow();
     const sb = btn(devSuit ? 'Anzug: frei' : 'Anzug freischalten', () => { devSuit = !devSuit; try { localStorage.setItem('tiefenlicht.devsuit', devSuit ? '1' : '0'); } catch (x) { /* egal */ } sb.textContent = devSuit ? 'Anzug: frei' : 'Anzug freischalten'; }, r);
     btn('jetzt aussteigen', () => { if (!hasSuit()) { devSuit = true; try { localStorage.setItem('tiefenlicht.devsuit', '1'); } catch (x) { /* egal */ } } if (V.mode === 'out') { V.mode = 'in'; applyMode(); } toggleDev(false); suitOut(); }, r); btn('zurück ins Boot', () => suitIn(), r); }
-  h3('KAMERA & HORCHER'); { const r = row(); r.style.flexWrap = 'wrap';
+  sec('Kamera & Horchgerät', AU);
+  { const r = wrapRow();
     const cb = btn(devCam ? 'Kamera: frei' : 'Kamera freischalten', () => { devCam = !devCam; try { localStorage.setItem('tiefenlicht.devcam', devCam ? '1' : '0'); } catch (x) { /* egal */ } cb.textContent = devCam ? 'Kamera: frei' : 'Kamera freischalten'; }, r);
     btn('Testquelle setzen', () => { const a = Math.random() * 6.2832, d = 450 + Math.random() * 300; let x = S.x + Math.sin(a) * d, z = S.z + Math.cos(a) * d; const k = Math.hypot(x, z) > BOUNDS.r * 0.9 ? BOUNDS.r * 0.9 / Math.hypot(x, z) : 1; x *= k; z *= k; audio.clickSrc.length = 0; audio.clickSrc.push({ x, z }); buildDev(); }, r);
-    btn('Testquelle weg', () => { audio.clickSrc.length = 0; buildDev(); }, r); btn('zur Testquelle', () => { const q = audio.clickSrc[0]; if (q) devTp(q.x + 30, q.z + 30, q.x, q.z); }, r);
-    const q = audio.clickSrc[0], r2 = row(), l = document.createElement('span'); l.style.fontSize = '11px';
-    if (q) { const d = Math.hypot(q.x - S.x, q.z - S.z), b = ((S.h - Math.atan2(q.x - S.x, q.z - S.z)) * 180 / Math.PI % 360 + 360) % 360; l.textContent = `Testquelle: ${Math.round(d)} m, Peilung jetzt ≈${Math.round(b)}°`; } else l.textContent = 'keine Testquelle'; r2.appendChild(l); }
-  sec('KLANG');
-  h3('WALGESÄNGE'); { const wc = audio.whaleCfg;
-    const sl = (label, min, max, step, get, set, fmt) => { const r = row(), l = document.createElement('span'), v = document.createElement('span'), s = document.createElement('input'); s.type = 'range'; s.min = min; s.max = max; s.step = step; s.value = get(); l.textContent = label; v.textContent = fmt(get());
+    btn('Testquelle weg', () => { audio.clickSrc.length = 0; buildDev(); }, r); btn('zur Testquelle', () => { const q = audio.clickSrc[0]; if (q) devTp(q.x + 30, q.z + 30, q.x, q.z); }, r); }
+  { const q = audio.clickSrc[0]; if (q) { const d = Math.hypot(q.x - S.x, q.z - S.z), b = ((S.h - Math.atan2(q.x - S.x, q.z - S.z)) * 180 / Math.PI % 360 + 360) % 360; info(`Testquelle: ${Math.round(d)} m, Peilung jetzt ≈${Math.round(b)}°`); } else info('keine Testquelle'); }
+
+  // ================= KLANG =================
+  const KL = sec('KLANG');
+  sec('Walgesänge', KL);
+  { const wc = audio.whaleCfg;
+    const sl2 = (label, min, max, step, get, set, fmt) => { const r = row(), l = document.createElement('span'), v = document.createElement('span'), s = document.createElement('input'); s.type = 'range'; s.min = min; s.max = max; s.step = step; s.value = get(); l.textContent = label; v.textContent = fmt(get());
       s.addEventListener('input', () => { set(+s.value); v.textContent = fmt(+s.value); saveWhale(); }); r.appendChild(l); r.appendChild(s); r.appendChild(v); };
-    sl('Abstand', 6, 180, 1, () => wc.gap, (x) => { wc.gap = x; }, (x) => '≈' + x + ' s'); sl('Lautstärke', 0, 2, 0.05, () => wc.vol, (x) => { wc.vol = x; }, (x) => Math.round(x * 100) + '%');
-    const r = row(); r.style.flexWrap = 'wrap'; const b = btn(wc.on ? 'an' : 'aus', () => { wc.on = !wc.on; b.textContent = wc.on ? 'an' : 'aus'; saveWhale(); }, r); btn('jetzt einer', () => audio.whale(true), r); }
-  h3('MISCHPULT'); { const NM = { rausch: 'Rauschen der Tiefe', wasser: 'Wasser am Rumpf', blasen: 'Blasen', motor: 'Motor', grollen: 'fernes Grollen', wale: 'Walgesänge (zusätzlich)', sonar: 'Sonar', kassette: 'Kassetten', kabine: 'Kabine (Kessel, Ofen, Klicks)' };
+    sl2('Abstand', 6, 180, 1, () => wc.gap, (x) => { wc.gap = x; }, (x) => '≈' + x + ' s'); sl2('Lautstärke', 0, 2, 0.05, () => wc.vol, (x) => { wc.vol = x; }, (x) => Math.round(x * 100) + '%');
+    const r = wrapRow(); const b = btn(wc.on ? 'an' : 'aus', () => { wc.on = !wc.on; b.textContent = wc.on ? 'an' : 'aus'; saveWhale(); }, r); btn('jetzt einer', () => audio.whale(true), r); }
+  sec('Mischpult', KL);
+  { const NM = { rausch: 'Rauschen der Tiefe', wasser: 'Wasser am Rumpf', blasen: 'Blasen', motor: 'Motor', grollen: 'fernes Grollen', wale: 'Walgesänge (zusätzlich)', sonar: 'Sonar', kassette: 'Kassetten', kabine: 'Kabine (Kessel, Ofen, Klicks)' };
     for (const k in NM) { const r = row(), l = document.createElement('span'), v = document.createElement('span'), s = document.createElement('input'); s.type = 'range'; s.min = 0; s.max = 3; s.step = 0.05; s.value = audio.mix[k]; l.textContent = NM[k]; v.textContent = Math.round(audio.mix[k] * 100) + '%';
       s.addEventListener('input', () => { audio.setMix(k, +s.value); v.textContent = Math.round(+s.value * 100) + '%'; devSave(); }); r.appendChild(l); r.appendChild(s); r.appendChild(v); }
-    const r = row(); btn('Mischpult zurücksetzen', () => { for (const [k, v] of Object.entries(MIX0)) audio.setMix(k, v); devSave(); buildDev(); }, r); }
-  h3('DIAGNOSE'); { const r = row(), l = document.createElement('span'); l.textContent = audio.info(); l.style.fontSize = '11px'; r.appendChild(l);
-    const r2 = row(); r2.style.flexWrap = 'wrap'; const hb = btn('Hall ' + (audio.hall ? 'an' : 'aus'), () => { audio.setHall(!audio.hall); hb.textContent = 'Hall ' + (audio.hall ? 'an' : 'aus'); }, r2);
-    btn('alles stumm', () => { for (const k in audio.mix) audio.setMix(k, 0); audio.whaleCfg.on = false; buildDev(); }, r2); }
+    const r = wrapRow(); btn('Mischpult zurücksetzen', () => { for (const [k, v] of Object.entries(MIX0)) audio.setMix(k, v); devSave(); buildDev(); }, r); btn('alles stumm', () => { for (const k in audio.mix) audio.setMix(k, 0); audio.whaleCfg.on = false; buildDev(); }, r); }
+  sec('Diagnose', KL);
+  { info(audio.info()); const r2 = wrapRow(); const hb = btn('Hall ' + (audio.hall ? 'an' : 'aus'), () => { audio.setHall(!audio.hall); hb.textContent = 'Hall ' + (audio.hall ? 'an' : 'aus'); }, r2); }
+
+  // ================= SONSTIGES =================
   sec('SONSTIGES');
-  { const r = row(); r.style.flexWrap = 'wrap';
+  { const r = wrapRow();
     btn('Tee sofort fertig', () => { tea.phase = 'ready'; }, r); btn('Logbuch leeren', () => { LOG.length = 0; seen.clear(); save(); }, r); btn('Menü sperren', () => { devOn = false; try { localStorage.removeItem('tiefenlicht.dev'); } catch (x) { /* egal */ } devEl.classList.remove('open'); }, r); btn('schließen', () => toggleDev(false), r); }
 }
 /** baut ein Knopf das Menü neu auf, leuchtet der neue Knopf an derselben Stelle kurz auf, damit man den Druck trotzdem sieht */
