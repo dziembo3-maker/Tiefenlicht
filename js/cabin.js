@@ -195,18 +195,19 @@ export function createCabin() {
     tube(g, Array.from({ length: 9 }, (_, i) => { const s = i / 8; return [-1.16 + 0.62 * s, top + 0.035 + 0.01 * Math.sin(s * 7), -1.49]; }), 0.035, 0.035, 8, [0.3, 0.34, 0.24]);
   }
   // Regale mit Büchern (gerundete Rücken, Schnitt, Goldbänder), Buchstützen
-  const book = (bx, by, bz, h, t, d, col, lean) => {
+  const book = (bx, by, bz, h, t, d, col, lean, q = g) => {
     const cz = bz + Math.sin(lean) * h / 2, cy = by + Math.cos(lean) * h / 2;
-    box(g, [bx, cy, cz], [d, h, 0.008], 0, col, 0, lean); box(g, [bx, cy, cz + t / 2 * Math.cos(lean)], [d, h, 0.008], 0, col, 0, lean);
-    box(g, [bx - 0.006, cy, cz + t / 4 * Math.cos(lean)], [d - 0.012, h - 0.016, t * 0.5], 0, PAPER, 0, lean);
-    const s0 = [bx + d / 2 - t * 0.12, by + 0.004, bz + t / 4], s1 = [bx + d / 2 - t * 0.12, by + Math.cos(lean) * h - 0.004, bz + t / 4 + Math.sin(lean) * h]; tube(g, [s0, s1], t * 0.32, t * 0.32, 7, col);
-    for (const f of [0.18, 0.82]) { const y = by + Math.cos(lean) * h * f, z = bz + t / 4 + Math.sin(lean) * h * f; box(g, [bx + d / 2 + t * 0.19, y, z], [0.004, 0.008, t * 0.42], 0, [0.85, 0.66, 0.3], 0, lean, MET); }
+    box(q, [bx, cy, cz], [d, h, 0.008], 0, col, 0, lean); box(q, [bx, cy, cz + t / 2 * Math.cos(lean)], [d, h, 0.008], 0, col, 0, lean);
+    box(q, [bx - 0.006, cy, cz + t / 4 * Math.cos(lean)], [d - 0.012, h - 0.016, t * 0.5], 0, PAPER, 0, lean);
+    const s0 = [bx + d / 2 - t * 0.12, by + 0.004, bz + t / 4], s1 = [bx + d / 2 - t * 0.12, by + Math.cos(lean) * h - 0.004, bz + t / 4 + Math.sin(lean) * h]; tube(q, [s0, s1], t * 0.32, t * 0.32, 7, col);
+    for (const f of [0.18, 0.82]) { const y = by + Math.cos(lean) * h * f, z = bz + t / 4 + Math.sin(lean) * h * f; box(q, [bx + d / 2 + t * 0.19, y, z], [0.004, 0.008, t * 0.42], 0, [0.85, 0.66, 0.3], 0, lean, MET); }
   };
+  let LOGSLOT = null;   // ein Platz im oberen Regal: dort steht das Logbuch des Kapitäns (ein eigenes Teil, damit es aufleuchten kann)
   const BOOKS = [[0.42, 0.1, 0.08], [0.13, 0.26, 0.17], [0.52, 0.37, 0.14], [0.17, 0.21, 0.34], [0.36, 0.2, 0.11], [0.58, 0.52, 0.4], [0.3, 0.08, 0.1], [0.1, 0.14, 0.12]];
   for (const [y, n] of [[1.34, 15], [0.98, 0]]) { const x = -wallX(y + 0.2, 0.03), xs = -wallX(y, 0.03); box(g, [(x + xs) / 2 + 0.13, y, -1.25], [0.3, 0.035, 1.15], 0, WT2, 0, 0, WOOD);
     for (const z of [-1.82, -0.68]) { tube(g, [[xs + 0.02, y - 0.02, z], [xs + 0.12, y - 0.13, z]], 0.012, 0.012, 4, IRON); }
     tube(g, [[x + 0.3, y + 0.08, -1.84], [x + 0.3, y + 0.08, -0.66]], 0.01, 0.01, 6, BRASS, 0, MET); let z = -1.76;
-    for (let i = 0; i < n; i++) { const t = rr(0.03, 0.065), h = rr(0.18, 0.28), d = rr(0.15, 0.2), lean = i === 9 ? 0.32 : rr(-0.025, 0.025); book(x + 0.15 + (0.2 - d) / 2, y + 0.018, z + (i === 9 ? 0.05 : 0), h, t, d, sh(BOOKS[Math.floor(R() * BOOKS.length) % BOOKS.length], rr(0.8, 1.1)), lean); z += t + 0.006 + (i === 9 ? 0.1 : 0); }
+    for (let i = 0; i < n; i++) { const t = rr(0.03, 0.065), h = rr(0.18, 0.28), d = rr(0.15, 0.2), lean = i === 9 ? 0.32 : rr(-0.025, 0.025); const bc = sh(BOOKS[Math.floor(R() * BOOKS.length) % BOOKS.length], rr(0.8, 1.1)); if (n && i === 3) { LOGSLOT = [x + 0.15 + (0.2 - 0.19) / 2, y + 0.018, z]; z += 0.05 + 0.006; continue; } book(x + 0.15 + (0.2 - d) / 2, y + 0.018, z + (i === 9 ? 0.05 : 0), h, t, d, bc, lean); z += t + 0.006 + (i === 9 ? 0.1 : 0); }
     if (n) { box(g, [x + 0.16, y + 0.1, z + 0.01], [0.16, 0.16, 0.012], 0, BRASS, 0, 0, MET); box(g, [x + 0.16, y + 0.022, z - 0.03], [0.16, 0.008, 0.08], 0, BRASS, 0, 0, MET); }
     // unteres Fach: bleibt leer für Fundstücke (Gefäß aus Scherben, Karte, Gold, Ananas) und die Walfigur
   }
@@ -371,12 +372,13 @@ export function createCabin() {
   const cass = CASC.map((c, k) => { const p = part((q) => { box(q, [0, 0, 0], [0.068, 0.104, 0.027], 0, c); box(q, [-0.0345, 0.004, 0], [0.002, 0.074, 0.021], 0, PAPER); box(q, [-0.0358, 0.026, 0], [0.002, 0.012, 0.022], 0, sh(c, 1.5)); for (let i = 0; i < 3; i++) box(q, [-0.0358, -0.004 - i * 0.012, 0], [0.002, 0.002, 0.014], 0, [0.25, 0.18, 0.12]); }, [1.132, 0.83, CASZ(k)]); p.rotation.x = k % 3 === 1 ? 0.05 : k % 3 === 2 ? -0.04 : 0; p.visible = false; return p; });
   const page = part((q) => { const a = 0.25, ca = Math.cos(a), sa = Math.sin(a), at = (lx, lz) => [lx * ca + lz * sa, 0.0048, -lx * sa + lz * ca]; box(q, [0, 0.002, 0], [0.2, 0.004, 0.275], a, [0.88, 0.79, 0.58]);
     for (let i = 0; i < 9; i++) box(q, at(i === 8 ? -0.03 : 0, -0.105 + i * 0.022), [i === 8 ? 0.09 : 0.155 - (i % 3) * 0.012, 0.0008, 0.0035], a, [0.24, 0.16, 0.1]); disc(q, at(0.062, 0.108), [0, 1, 0], 0.014, [0.55, 0.1, 0.08], 0, 10); }, [0.83, 0.7725, 0.04]);
-  // Kapitel 2: ein neues Logbuch (dunkelgrüner Einband) liegt auf dem alten; das alte des Kapitäns liegt zugeklappt im unteren Regal
+  // Kapitel 2: ein neues Logbuch (dunkelgrüner Einband) liegt auf dem Schreibtisch; das alte des Kapitäns steht im oberen Regal
   const book2 = part((q) => { const a = 0.15; box(q, [0, 0.004, 0], [0.25, 0.008, 0.352], a, [0.07, 0.2, 0.18]);
     for (const s of [-1, 1]) grid(q, 6, 2, (i, j) => { const u = i / 6, v = j / 2, lx = -0.112 + v * 0.224, lz = s * (0.005 + u * 0.16), y = 0.012 + Math.sin(u * PI) * 0.012 * (1 - u * 0.3); return [lx * Math.cos(a) + lz * Math.sin(a), y, -lx * Math.sin(a) + lz * Math.cos(a)]; }, [0.93, 0.9, 0.82]); }, [0.9, 0.776, -0.25]);
-  const OLDLOG = [-wallX(1.18, 0.03) + 0.16, 0.998, -1.752];   // ganz hinten links im unteren Fach
-  const oldLog = part((q) => { box(q, [0, 0.022, 0], [0.235, 0.044, 0.165], 0.05, [0.36, 0.12, 0.08]); box(q, [0.004, 0.022, 0], [0.226, 0.034, 0.156], 0.05, PAPER); box(q, [0, 0.045, 0], [0.235, 0.004, 0.165], 0.05, [0.33, 0.11, 0.07]); }, OLDLOG);
-  book2.visible = oldLog.visible = false;
+  // das Logbuch des Kapitäns steht im oberen Regal zwischen den anderen Büchern: rotbrauner Lederrücken, etwas dicker, mit Messingschild
+  const OLDLOG = LOGSLOT;
+  const oldLog = part((q) => { book(0, 0, 0, 0.27, 0.05, 0.19, [0.4, 0.13, 0.08], 0, q); box(q, [0.19 / 2 + 0.05 * 0.21, 0.135, 0.0125], [0.004, 0.05, 0.03], 0, [0.85, 0.68, 0.34], 0, 0, MET); }, OLDLOG);
+  book2.visible = false;
   // Horchgerät: Zeiger auf der Peilscheibe und Handrad drehen mit; ein kleines grünes Lämpchen zuckt bei jedem Klick, den man hört
   const hNeedle = part((q) => { box(q, [0, 0.003, 0.045], [0.008, 0.002, 0.09], 0, [0.62, 0.1, 0.06], 0.4); box(q, [0, 0.003, -0.02], [0.006, 0.002, 0.04], 0, BRASS, 0, 0, MET); lathe(q, [0, 0, 0], 'y', [[0, 0.012], [0.006, 0.01], [0.008, 0]], 10, BRASS, 0, MET); }, [HX, 1.024, HZ]);
   const hWheel = part((q) => { ring(q, [0, 0, 0], [1, 0, 0], 0.075, 0.011, 20, 6, BRASS, 0, MET); for (let k = 0; k < 4; k++) { const a = k * PI / 2; tube(q, [[0, 0, 0], [0, Math.sin(a) * 0.075, Math.cos(a) * 0.075]], 0.007, 0.007, 5, BRASS, 0, MET); } lathe(q, [0, 0, 0], 'x', [[0, 0.018], [0.02, 0.016], [0.022, 0]], 10, BRASS, 0, MET); tube(q, [[0, 0.075, 0], [0.05, 0.075, 0]], 0.009, 0.009, 6, [0.12, 0.08, 0.06]); }, [HX + 0.205, 0.95, HZ]);
@@ -515,7 +517,7 @@ export function createCabin() {
   const head = new T.Object3D(); head.rotation.order = 'YXZ'; group.add(head);
 
   // Stellen, an denen man etwas tun kann (Kabinenkoordinaten)
-  const TG = { seat: [0, 0.75, 0.72], table: [0.9, 1.02, -1.42], kettle: [-0.82, 0.92, 0.22], stove: [-0.6, 0.42, 0.25], cupDesk: [0.74, 0.82, 0.32], cupPult: [0.66, 0.84, 1.02], deck: [1.0, 1.19, 0.05], light: [0.45, 1.3, ZA + 0.05], log: [0.9, 0.8, -0.25], page: [0.83, 0.79, 0.04], horch: [HX + 0.06, 1.03, HZ], hatch: [0, 1.1, ZA + 0.14], suit: [0.82, 1.35, ZA + 0.2] }; TG.blow = [-0.39, 1.02, 1.2]; TG.oldlog = [OLDLOG[0], OLDLOG[1] + 0.06, OLDLOG[2]]; for (let k = 0; k < 6; k++) TG['cas' + k] = [1.09, 0.835, CASZ(k)];
+  const TG = { seat: [0, 0.75, 0.72], table: [0.9, 1.02, -1.42], kettle: [-0.82, 0.92, 0.22], stove: [-0.6, 0.42, 0.25], cupDesk: [0.74, 0.82, 0.32], cupPult: [0.66, 0.84, 1.02], deck: [1.0, 1.19, 0.05], light: [0.45, 1.3, ZA + 0.05], log: [0.9, 0.8, -0.25], page: [0.83, 0.79, 0.04], horch: [HX + 0.06, 1.03, HZ], hatch: [0, 1.1, ZA + 0.14], suit: [0.82, 1.35, ZA + 0.2] }; TG.blow = [-0.39, 1.02, 1.2]; TG.oldlog = [OLDLOG[0] + 0.09, OLDLOG[1] + 0.14, OLDLOG[2] + 0.025]; for (let k = 0; k < 6; k++) TG['cas' + k] = [1.09, 0.835, CASZ(k)];
   const pglow = new T.Sprite(new T.SpriteMaterial({ map: gt, color: 0xffd9a0, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false })); pglow.position.set(0.83, 0.8, 0.04); pglow.scale.set(0.3, 0.3, 1); pglow.layers.set(1); inner.add(pglow);
   const hlamp = new T.Sprite(new T.SpriteMaterial({ map: gt, color: 0x9dffb0, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false })); hlamp.position.set(HX + 0.1, 1.04, HZ - 0.075); hlamp.scale.set(0.07, 0.07, 1); hlamp.layers.set(1); inner.add(hlamp);
   const C = { group, head, scopeCtx: scv.getContext('2d'), scopeTex: stex, uni: UC, TG, inner };
@@ -534,7 +536,7 @@ export function createCabin() {
     st.depthA = (st.depthA || 0) + (Math.min(1, Math.max(0, (st.depth || 0) / 500)) - (st.depthA || 0)) * Math.min(1, dt * 3); depthNeedle.quaternion.copy(cQ); depthNeedle.rotateZ(dA0 + (st.depthA * 2 - 1) * 0.75 * PI);   // Tiefenmesser: im Uhrzeigersinn (die Kabine ist gespiegelt gebaut)
     compass.quaternion.copy(cQ); compass.rotateZ(cA0 + st.heading);   // Nadel zeigt nach Norden, egal wie das Boot liegt (die Kabine ist gespiegelt gebaut, daher +)
     coat.visible = st.suit === 0; suitHang.visible = helmP.visible = bootsP.visible = st.suit === 1;
-    book2.visible = oldLog.visible = !!st.ch2;
+    book2.visible = !!st.ch2;
     for (let k = 0; k < cass.length; k++) cass[k].visible = !!st.own[k] && st.tapeIn !== k; pglow.material.opacity = st.pageNew ? 0.1 + 0.07 * Math.sin(U.uTime.value * 2.2) : 0;
     if (st.tape) for (const r of reels) r.rotation.x += dt * 2.6; tapeLed.visible = st.tape;
     for (const s of steamK) { s.userData.t = (s.userData.t + dt * (0.22 + 0.25 * st.boil)) % 1; const t = s.userData.t; s.position.set(-0.6 + Math.sin(t * 5 + s.id) * 0.03 + t * 0.06, 0.95 + t * (0.4 + 0.4 * st.boil), 0.22 + Math.cos(t * 4 + s.id) * 0.03); const k = 0.06 + t * (0.2 + 0.2 * st.boil); s.scale.set(k, k, 1); s.material.opacity = Math.sin(t * PI) * (0.05 + 0.2 * st.boil); }
